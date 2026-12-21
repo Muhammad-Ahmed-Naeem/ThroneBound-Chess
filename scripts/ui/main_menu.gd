@@ -100,6 +100,15 @@ func _on_button_pressed(btn: Button) -> void:
 	elif btn == quit_btn:
 		_confirm_quit(true)
 	elif btn == quit_yes_btn:
-		get_tree().quit()
+		_request_quit()
 	elif btn == quit_no_btn:
 		_confirm_quit(false)
+
+func _request_quit() -> void:
+	# Stop playback before shutting down the mixer. A final mix cycle releases
+	# the ambient WAV voice even if Quit is chosen just after returning here.
+	quit_yes_btn.disabled = true
+	for player in [$AudioAmbient, audio_click, audio_hover]:
+		player.stop()
+	await get_tree().create_timer(0.12).timeout
+	get_tree().quit()

@@ -90,6 +90,7 @@ func _ready() -> void:
 		result_screen.main_menu_requested.connect(func(): SceneTransition.change_scene("res://scenes/ui/main_menu.tscn"))
 		
 	start_match()
+	_vfx_controller.warm_up()
 
 func start_match() -> void:
 	_stop_ai()
@@ -202,87 +203,39 @@ func _on_move_executed(move: ChessMove) -> void:
 	_visualizer.show_last_move(move, SQUARE_SIZE)
 	_clear_selection()
 	
-	var board_state = _game.get_board()
-	var current_logical_pieces = board_state.get_all_pieces()
-	
-	var old_pieces_list = _pieces.values()
-	_pieces.clear()
-	_animations_pending = 0
-	
-	var attacker_pc: PieceController = null
-	var defender_pc: PieceController = null
-	
-	if move.captured_piece != null:
-		if game_hud and game_hud.has_method("record_capture"):
+	# ChessGame has already moved the shared ChessPiece objects. The dictionary
+	# still has their old keys, including the en passant defender's actual square.
+	var attacker: PieceController = _pieces[move.from_position]
+	var defender: PieceController
+	if move.captured_piece:
+		defender = _pieces[move.captured_piece.position]
+		_pieces.erase(move.captured_piece.position)
+		if game_hud:
 			game_hud.record_capture(move.captured_piece, move.moving_piece.color)
-		# Find the exact nodes for attacker and defender by reference, NOT by position
-		# (since MoveExecutor already changed moving_piece.position)
-		for pc in old_pieces_list:
-			if pc.logical_piece == move.moving_piece:
-				attacker_pc = pc
-			if pc.logical_piece == move.captured_piece:
-				defender_pc = pc
-				
-	# Reconcile new logical state with visual pieces
-	for new_logical in current_logical_pieces:
-		var pc: PieceController = null
-		
-		if new_logical.position == move.to_position and attacker_pc != null:
-			pc = attacker_pc
-			pc.logical_piece = new_logical
-		else:
-			for old_pc in old_pieces_list:
-				if old_pc.logical_piece == new_logical:
-					pc = old_pc
-					break
-			# Handle non-capturing promotion (new logical piece on destination, old pawn on source)
-			if pc == null and new_logical.position == move.to_position:
-				for old_pc in old_pieces_list:
-					if old_pc.logical_piece.position == move.from_position:
-						pc = old_pc
-						pc.logical_piece = new_logical
-						break
-						
-		if pc == null:
-			pc = PieceController.new()
-			add_child(pc)
-			pc.setup(new_logical, SQUARE_SIZE)
-			
-		_pieces[new_logical.position] = pc
-		old_pieces_list.erase(pc)
-		
-		if pc == attacker_pc:
-			continue # Handled by combat sequence
-			
-		var new_world = chess_to_world(new_logical.position)
-		var flat_old = Vector2(pc.position.x, pc.position.z)
-		var flat_new = Vector2(new_world.x, new_world.z)
-		
-		
-		if flat_old.distance_to(flat_new) > 0.1:
-			_animations_pending += 1
-			pc.move_completed.connect(_on_piece_animation_done, CONNECT_ONE_SHOT)
-			pc.move_to(new_logical.position, SQUARE_SIZE)
-			_audio_controller.play_movement(new_world)
-			
-	for pc in old_pieces_list:
-		if pc == defender_pc:
-			continue # Handled by combat sequence
-		pc.queue_free()
-		
-	if attacker_pc and defender_pc:
+
+	_animations_pending = 0
+	# A single pass also picks up the rook in either castling direction.
+	for source: Vector2i in _pieces.keys():
+		var piece: PieceController = _pieces[source]
+		var destination := piece.logical_piece.position
+		if destination == source:
+			continue
+		_pieces.erase(source)
+		_pieces[destination] = piece
 		_animations_pending += 1
+		if piece == attacker and defender:
+			continue
+		piece.move_completed.connect(_on_piece_animation_done, CONNECT_ONE_SHOT)
+		piece.move_to(destination, SQUARE_SIZE)
+		_audio_controller.play_movement(chess_to_world(destination))
 
-		
-		var is_white = defender_pc.logical_piece.color == ChessTypes.PieceColor.WHITE
-		var graveyard = _graveyard_white if is_white else _graveyard_black
-		var count = graveyard.size()
-		graveyard.append(defender_pc)
-		
-		var target_world := EnvironmentManager.graveyard_slot(is_white, count)
-
-		_capture_manager.play_capture_sequence(attacker_pc, defender_pc, move, SQUARE_SIZE, target_world, _vfx_controller, _audio_controller)
-			
+	if defender:
+		var white := defender.logical_piece.color == ChessTypes.PieceColor.WHITE
+		var tray := _graveyard_white if white else _graveyard_black
+		var slot := EnvironmentManager.graveyard_slot(white, tray.size())
+		tray.append(defender)
+		_capture_manager.play_capture_sequence(attacker, defender, move, SQUARE_SIZE,
+				slot, _vfx_controller, _audio_controller)
 	if _animations_pending == 0:
 		_on_piece_animation_done()
 
@@ -296,9 +249,6 @@ func _on_piece_animation_done() -> void:
 		if game_hud:
 			game_hud.update_hud(_game.get_current_turn(), _game.is_current_player_in_check())
 			
-		if not _game.is_game_over():
-			_update_camera_for_turn(_game.get_current_turn(), false)
-		
 		if _game.is_game_over():
 			var winner = -1
 			if _game.get_game_result() == ChessTypes.GameResult.CHECKMATE:
@@ -306,6 +256,7 @@ func _on_piece_animation_done() -> void:
 			if result_screen:
 				result_screen.display_result(_game.get_game_result(), winner)
 		else:
+			_update_camera_for_turn(_game.get_current_turn())
 			_check_ai_turn()
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -315,13 +266,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		_pause()
 		return
 		
-	if _is_animating or _is_waiting_for_promotion or get_tree().paused or _game.is_game_over(): return
+	if _is_animating or get_tree().paused or _game.is_game_over(): return
 	if _is_ai_turn(): return
 	
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
-		var camera = get_viewport().get_camera_3d()
-		if not camera: return
-		
 		_handle_square_click(pick_square(event.position))
 
 func pick_square(screen_pos: Vector2) -> Vector2i:
@@ -383,10 +331,8 @@ func _show_promotion_menu(from_pos: Vector2i, to_pos: Vector2i) -> void:
 
 func _on_promotion_selected(from_pos: Vector2i, to_pos: Vector2i, piece_type: int) -> void:
 	_is_waiting_for_promotion = false
-	var res = _game.try_move(from_pos, to_pos, piece_type)
-	if res == ChessTypes.MoveResult.SUCCESS:
-		pass # Move handled by signal
-	_clear_selection()
+	if _game.try_move(from_pos, to_pos, piece_type) != ChessTypes.MoveResult.SUCCESS:
+		_clear_selection()
 
 func chess_to_world(pos: Vector2i) -> Vector3:
 	return Vector3(pos.x * SQUARE_SIZE, 0, pos.y * SQUARE_SIZE)

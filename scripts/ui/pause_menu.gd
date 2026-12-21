@@ -58,5 +58,5 @@ func _unhandled_input(event: InputEvent) -> void:
 		close()
 
 func _on_main_menu_pressed() -> void:
-	close()
+	# Keep the match paused until the transition removes the scene.
 	main_menu_requested.emit()

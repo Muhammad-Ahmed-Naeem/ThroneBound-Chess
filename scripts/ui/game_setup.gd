@@ -5,7 +5,7 @@ const MenuStyle := preload("res://scripts/ui/menu_style.gd")
 @onready var panel = $PanelContainer
 @onready var local_btn = %LocalBtn
 @onready var ai_btn = %AiBtn
-@onready var ai_options = %AiOptions
+@onready var options_panel = $PanelContainer/Margin/MainVBox/Columns/OptionsPanel
 @onready var color_options = %ColorOptions
 @onready var diff_options = %DiffOptions
 @onready var back_btn = %BackBtn
@@ -77,13 +77,13 @@ func _set_button_active(btn: Button, active: bool) -> void:
 
 func _on_local_pressed() -> void:
 	_config.game_mode = GameConfiguration.GameMode.LOCAL_2_PLAYER
-	ai_options.get_parent().get_parent().hide()
+	options_panel.hide()
 	_set_button_active(local_btn, true)
 	_set_button_active(ai_btn, false)
 
 func _on_ai_pressed() -> void:
 	_config.game_mode = GameConfiguration.GameMode.VS_AI
-	ai_options.get_parent().get_parent().show()
+	options_panel.show()
 	_set_button_active(ai_btn, true)
 	_set_button_active(local_btn, false)
 

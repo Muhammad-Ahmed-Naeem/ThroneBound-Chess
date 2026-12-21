@@ -128,7 +128,10 @@ static func _load_meshes() -> void:
 	var ebony: Mesh = _mesh_cache_black[ChessTypes.PieceType.PAWN]
 	_ebony_finish = ebony.surface_get_material(0).duplicate() as StandardMaterial3D
 	_ebony_finish.emission_enabled = true
-	_ebony_finish.emission = Color("292635")
+	_ebony_finish.emission = Color("24212b")
+	_ebony_finish.rim_enabled = true
+	_ebony_finish.rim = 0.48
+	_ebony_finish.rim_tint = 0.18
 	scene.free()
 
 static func _find_child_recursive(node: Node, prefix: String) -> Node:

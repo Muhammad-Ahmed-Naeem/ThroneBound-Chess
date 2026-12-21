@@ -55,7 +55,9 @@ func _build_table() -> void:
 	_box(CENTER + Vector3.DOWN * 2, Vector3(28,2,19), wood)
 	_box(CENTER + Vector3.DOWN * 1.16, Vector3(28.04,0.08,19.04), brass)
 	# Frame below the exact playing plane. A narrow brass reveal outlines the inlay.
-	_box(CENTER + Vector3.DOWN * 0.52, Vector3(18.4,0.96,18.4), wood)
+	_box(CENTER + Vector3.DOWN * 0.56, Vector3(18.4,0.88,18.4), wood)
+	_box(CENTER + Vector3.DOWN * 0.1, Vector3(18.24,0.04,18.24), brass)
+	_box(CENTER + Vector3.DOWN * 0.06, Vector3(18.12,0.04,18.12), wood)
 	_box(CENTER + Vector3.DOWN * 0.03, Vector3(16.14,0.04,16.14), brass)
 	for side in [-1, 1]:
 		var center: Vector3 = CENTER + Vector3.RIGHT * side * TRAY_OFFSET
@@ -90,6 +92,12 @@ func _setup_lighting() -> void:
 	key.directional_shadow_max_distance = 45
 	key.rotation_degrees = Vector3(-65,-53,0)
 	add_child(key)
+	# Grazing, shadowless fill separates the ebony silhouettes from the dark inlay.
+	var fill := DirectionalLight3D.new()
+	fill.rotation_degrees = Vector3(-22, 121, 0)
+	fill.light_color = Color("c1d8ff")
+	fill.light_energy = 0.58
+	add_child(fill)
 	for side in [-1,1]:
 		var torch := OmniLight3D.new()
 		torch.light_color = Color("ffad61")

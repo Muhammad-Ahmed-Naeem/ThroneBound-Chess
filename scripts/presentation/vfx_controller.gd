@@ -52,6 +52,35 @@ func _ready() -> void:
 		_configure(burst.dust, _smoke_mesh, _smoke_proc, 12, 1.2)
 		burst.stop()
 
+# Submit the real particle and additive pipelines behind the opaque table
+# during the scene fade. Lights stay off and the regular pool remains bounded.
+func warm_up() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	for i in 2:
+		var burst := _bursts[i]
+		burst.root.position = Vector3(7,-6,7)
+		burst.light.light_energy = 0
+		burst.core.mesh = _flares[i]
+		burst.sparks.process_material = _proc_mat if i == 0 else _magic_proc
+		burst.root.show()
+		burst.sparks.restart()
+		burst.dust.restart()
+	for shot in projectiles:
+		shot.position = Vector3(7,-6,7)
+		shot.show()
+		shot._trail_particles.restart()
+		if shot._glow_light:
+			shot._glow_light.light_energy = 0
+	await get_tree().process_frame
+	await get_tree().process_frame
+	for burst in _bursts:
+		if not burst.animation:
+			burst.stop()
+	for shot in projectiles:
+		if not shot._is_launched:
+			shot.cancel()
+
 func _load_tex(filename: String) -> Texture2D:
 	var path = "res://assets/vfx/" + filename
 	if ResourceLoader.exists(path): return load(path)
