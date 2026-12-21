@@ -9,9 +9,10 @@ signal restart_requested
 signal main_menu_requested
 
 const SettingsMenu = preload("res://scenes/ui/settings_menu.tscn")
-var _settings_instance: Control = null
+var _settings_instance
 
 func _ready() -> void:
+	preload("res://scripts/ui/menu_style.gd").modal($CenterContainer/VBoxContainer)
 	resume_button.pressed.connect(_on_resume_pressed)
 	restart_button.pressed.connect(_on_restart_pressed)
 	settings_button.pressed.connect(_on_settings_pressed)
@@ -19,13 +20,14 @@ func _ready() -> void:
 	hide()
 
 func open() -> void:
-	show()
 	get_tree().paused = true
+	show()
 	resume_button.grab_focus()
 
 func close() -> void:
-	hide()
 	get_tree().paused = false
+	hide()
+	$CenterContainer.show()
 	if _settings_instance != null:
 		_settings_instance.queue_free()
 		_settings_instance = null
@@ -40,9 +42,20 @@ func _on_restart_pressed() -> void:
 func _on_settings_pressed() -> void:
 	if _settings_instance == null:
 		_settings_instance = SettingsMenu.instantiate()
+		_settings_instance.overlay = true
+		_settings_instance.closed.connect(_settings_closed)
+		$CenterContainer.hide()
 		add_child(_settings_instance)
-		# Hide pause menu buttons behind the settings? 
-		# Setting process_mode on settings might not be needed if this whole branch is PROCESS_MODE_ALWAYS.
+
+func _settings_closed() -> void:
+	_settings_instance = null
+	$CenterContainer.show()
+	settings_button.grab_focus()
+
+func _unhandled_input(event: InputEvent) -> void:
+	if visible and _settings_instance == null and event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		close()
 
 func _on_main_menu_pressed() -> void:
 	close()

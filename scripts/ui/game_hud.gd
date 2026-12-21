@@ -49,7 +49,15 @@ var _captured_by_black: Dictionary = {}
 
 var _piece_textures: Dictionary = {}
 
+signal pause_requested
+var _turn_text := ""
+var _black_view := false
+var _rotating := false
+
 func _ready() -> void:
+	preload("res://scripts/ui/menu_style.gd").button($PauseButton)
+	$PauseButton.pressed.connect(func(): pause_requested.emit())
+	resized.connect(queue_redraw)
 	_get_nodes()
 	_preload_textures()
 	reset_hud()
@@ -74,12 +82,43 @@ func update_hud(current_turn: int, is_in_check: bool) -> void:
 	_get_nodes()
 	if turn_label:
 		if current_turn == ChessTypes.PieceColor.WHITE:
-			turn_label.text = "WHITE TO MOVE"
+			_turn_text = "White to move"
 		else:
-			turn_label.text = "BLACK TO MOVE"
+			_turn_text = "Black to move"
+		set_thinking(false)
 	
 	if check_label:
 		check_label.visible = is_in_check
+
+func set_thinking(active: bool) -> void:
+	turn_label.text = "AI thinking..." if active else _turn_text
+
+func set_perspective(black: bool, rotating := false) -> void:
+	_black_view = black
+	_rotating = rotating
+	for card in [$WhitePlayerCard, $BlackPlayerCard]:
+		var near: bool = (card == $BlackPlayerCard) == black
+		card.anchor_top = 1 if near else 0
+		card.anchor_bottom = card.anchor_top
+		card.offset_top = -62 if near else 14
+		card.offset_bottom = -14 if near else 62
+	queue_redraw()
+
+func _draw() -> void:
+	if _rotating:
+		return
+	var camera := get_viewport().get_camera_3d()
+	if not camera:
+		return
+	var font := preload("res://assets/fonts/Cinzel.ttf")
+	var ink := Color("e5c68c")
+	for i in 8:
+		# Draw upright text after the board reflection, on the near and left rails.
+		var rail := 15.58 if _black_view else -1.58
+		var file := camera.unproject_position(Vector3(i * 2, 0, rail))
+		var rank := camera.unproject_position(Vector3(rail, 0, i * 2))
+		draw_string(font, Vector2(size.x - file.x - 14, file.y + 5), char(97+i), HORIZONTAL_ALIGNMENT_CENTER, 28, 16, ink)
+		draw_string(font, Vector2(size.x - rank.x - 14, rank.y + 5), str(i+1), HORIZONTAL_ALIGNMENT_CENTER, 28, 16, ink)
 
 func reset_hud() -> void:
 	_get_nodes()
@@ -152,13 +191,13 @@ func _create_trophy_entry(node_name: String, piece_type: int, modulate_color: Co
 	var hbox = HBoxContainer.new()
 	hbox.name = node_name
 	hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hbox.add_theme_constant_override("separation", 4)
+	hbox.add_theme_constant_override("separation", 1)
 	
 	var font_res = load("res://assets/fonts/Cinzel.ttf")
 	
 	var tex_rect = TextureRect.new()
 	tex_rect.name = "Icon"
-	tex_rect.custom_minimum_size = Vector2(48, 48)
+	tex_rect.custom_minimum_size = Vector2(26, 26)
 	tex_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	tex_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	tex_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -177,7 +216,7 @@ func _create_trophy_entry(node_name: String, piece_type: int, modulate_color: Co
 	count_lbl.add_theme_constant_override("outline_size", 3)
 	if font_res:
 		count_lbl.add_theme_font_override("font", font_res)
-	count_lbl.add_theme_font_size_override("font_size", 22)
+	count_lbl.add_theme_font_size_override("font_size", 16)
 	count_lbl.visible = false
 	hbox.add_child(count_lbl)
 	
@@ -204,16 +243,16 @@ func _update_trophy_entry_count(entry: Control, count: int, piece_type: int) -> 
 func _animate_trophy_entry(entry: Control, is_new: bool) -> void:
 	entry.pivot_offset = entry.size / 2.0
 	
-	var t = create_tween()
+	var t = entry.create_tween()
 	if is_new:
 		entry.scale = Vector2(0.4, 0.4)
 		entry.modulate.a = 0.0
 		t.tween_property(entry, "modulate:a", 1.0, 0.2)
-		t.parallel().tween_property(entry, "scale", Vector2(1.3, 1.3), 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		t.parallel().tween_property(entry, "scale", Vector2(1.1, 1.1), 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		t.tween_property(entry, "scale", Vector2.ONE, 0.15).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	else:
 		entry.scale = Vector2(1.0, 1.0)
-		t.tween_property(entry, "scale", Vector2(1.35, 1.35), 0.15).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		t.tween_property(entry, "scale", Vector2(1.12, 1.12), 0.15).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 		t.tween_property(entry, "scale", Vector2.ONE, 0.15).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 func _update_material_advantage() -> void:

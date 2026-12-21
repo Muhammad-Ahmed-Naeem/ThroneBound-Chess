@@ -15,9 +15,22 @@ compatibility/default_parent_skeleton_in_mesh_instance_3d=true
 [application]
 
 config/name="Thronebound Chess"
+run/max_fps=60
 run/main_scene="uid://mainmenu123"
 config/features=PackedStringArray("4.8", "Forward Plus")
 
 [autoload]
 
+Preferences="*res://scripts/ui/preferences.gd"
 SceneTransition="*res://scripts/ui/scene_transition.gd"
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[rendering]
+
+lights_and_shadows/directional_shadow/size=2048

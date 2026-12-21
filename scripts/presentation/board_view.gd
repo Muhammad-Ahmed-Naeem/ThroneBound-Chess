@@ -79,6 +79,8 @@ func _ready() -> void:
 			_vfx_controller.set_camera_pivot(_camera_pivot)
 	
 	if pause_menu:
+		if game_hud:
+			game_hud.pause_requested.connect(_pause)
 		pause_menu.restart_requested.connect(start_match)
 		pause_menu.main_menu_requested.connect(func(): SceneTransition.change_scene("res://scenes/ui/main_menu.tscn"))
 		pause_menu.visibility_changed.connect(_on_pause_menu_visibility_changed)
@@ -135,7 +137,13 @@ func _is_ai_turn() -> bool:
 	var ai_color = ChessTypes.PieceColor.BLACK if SceneTransition.current_config.player_color == GameConfigClass.PlayerColor.WHITE else ChessTypes.PieceColor.WHITE
 	return _game.get_current_turn() == ai_color
 
+func _pause() -> void:
+	if not _is_waiting_for_promotion and not _game.is_game_over() and not get_tree().paused:
+		pause_menu.open()
+
 func _stop_ai() -> void:
+	if game_hud:
+		game_hud.set_thinking(false)
 	if _ai_delay:
 		_ai_delay.kill()
 	if _stockfish:
@@ -146,6 +154,8 @@ func _check_ai_turn() -> void:
 		return
 	if _ai_delay:
 		_ai_delay.kill()
+	if game_hud:
+		game_hud.set_thinking(true)
 	_ai_delay = create_tween()
 	_ai_delay.tween_callback(func():
 		_stockfish.request_move(_game, SceneTransition.current_config.ai_difficulty)
@@ -187,6 +197,8 @@ func _generate_pieces() -> void:
 
 func _on_move_executed(move: ChessMove) -> void:
 	_is_animating = true
+	if game_hud:
+		game_hud.set_thinking(false)
 	_visualizer.show_last_move(move, SQUARE_SIZE)
 	_clear_selection()
 	
@@ -284,7 +296,8 @@ func _on_piece_animation_done() -> void:
 		if game_hud:
 			game_hud.update_hud(_game.get_current_turn(), _game.is_current_player_in_check())
 			
-		_update_camera_for_turn(_game.get_current_turn(), false)
+		if not _game.is_game_over():
+			_update_camera_for_turn(_game.get_current_turn(), false)
 		
 		if _game.is_game_over():
 			var winner = -1
@@ -296,10 +309,10 @@ func _on_piece_animation_done() -> void:
 			_check_ai_turn()
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _is_waiting_for_promotion: return
 	if event.is_action_pressed("ui_cancel") and pause_menu:
-		if _game.is_game_over(): return
-		if not get_tree().paused:
-			pause_menu.open()
+		get_viewport().set_input_as_handled()
+		_pause()
 		return
 		
 	if _is_animating or _is_waiting_for_promotion or get_tree().paused or _game.is_game_over(): return
@@ -362,6 +375,10 @@ func _show_promotion_menu(from_pos: Vector2i, to_pos: Vector2i) -> void:
 	menu.piece_selected.connect(func(piece_type: int):
 		_on_promotion_selected(from_pos, to_pos, piece_type)
 	)
+	menu.canceled.connect(func():
+		_is_waiting_for_promotion = false
+		_clear_selection()
+	)
 	add_child(menu)
 
 func _on_promotion_selected(from_pos: Vector2i, to_pos: Vector2i, piece_type: int) -> void:
@@ -384,19 +401,34 @@ const GameConfigClass = preload("res://scripts/ui/game_configuration.gd")
 func _fit_camera() -> void:
 	var screen := get_viewport().get_visible_rect().size
 	var camera := _camera_pivot.get_child(0) as Camera3D
-	camera.size = maxf(21.0, 29.0 * screen.y / maxf(screen.x, 1))
+	# Pull back during an orbit so the long edges of both trays stay in frame.
+	var orbit := absf(sin(_camera_pivot.rotation.y))
+	camera.size = maxf(21.0 + 12.5 * orbit, 29.0 * screen.y / maxf(screen.x, 1))
+
+func _rotate_view(angle: float) -> void:
+	_camera_pivot.rotation.y = angle
+	_fit_camera()
 
 func _update_camera_for_turn(turn: int, instant: bool = false) -> void:
 	if not _camera_pivot: return
 	var config := SceneTransition.current_config
+	var black := turn == ChessTypes.PieceColor.BLACK
 	if config.game_mode == GameConfigClass.GameMode.VS_AI:
-		_camera_pivot.rotation.y = PI if config.player_color == GameConfigClass.PlayerColor.BLACK else 0.0
-	else:
-		var target_rotation_y = 0.0 if turn == ChessTypes.PieceColor.WHITE else PI
-		if instant:
-			_camera_pivot.rotation.y = target_rotation_y
-		else:
-			_is_animating = true
-			_turn_tween = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-			_turn_tween.tween_property(_camera_pivot, "rotation:y", target_rotation_y, 0.72)
-			_turn_tween.tween_callback(func(): _is_animating = false)
+		black = config.player_color == GameConfigClass.PlayerColor.BLACK
+		instant = true
+	var target := PI if black else 0.0
+	if instant:
+		_rotate_view(target)
+		if game_hud:
+			game_hud.set_perspective(black)
+		return
+	_is_animating = true
+	if game_hud:
+		game_hud.set_perspective(black, true)
+	_turn_tween = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_turn_tween.tween_method(_rotate_view, _camera_pivot.rotation.y, target, 0.72)
+	_turn_tween.tween_callback(func():
+		_is_animating = false
+		if game_hud:
+			game_hud.set_perspective(black)
+	)

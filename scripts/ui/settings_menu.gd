@@ -1,48 +1,60 @@
 extends Control
 
-@onready var panel = $PanelContainer
-@onready var master_slider = %MasterSlider
-@onready var music_slider = %MusicSlider
-@onready var back_button = %BackBtn
+const MenuStyle := preload("res://scripts/ui/menu_style.gd")
 
-@onready var audio_hover = $AudioHover
-@onready var audio_click = $AudioClick
+signal closed
+var overlay := false
+var _closing := false
 
 func _ready() -> void:
-	var diamond_tex = load("res://assets/textures/ui/diamond_grabber.png")
-	master_slider.add_theme_icon_override("grabber", diamond_tex)
-	master_slider.add_theme_icon_override("grabber_highlight", diamond_tex)
-	music_slider.add_theme_icon_override("grabber", diamond_tex)
-	music_slider.add_theme_icon_override("grabber_highlight", diamond_tex)
+	$Background.visible = not overlay
+	%WinOption.select(Preferences.mode)
+	%WinOption.item_selected.connect(Preferences.set_mode)
+	%VsyncCheck.set_pressed_no_signal(Preferences.vsync)
+	%VsyncCheck.toggled.connect(Preferences.set_vsync)
+	%BackBtn.pressed.connect(_back)
+	var sliders := [%MasterSlider, %MusicSlider, %SFXSlider]
+	var diamond := preload("res://assets/textures/ui/diamond_grabber.png")
+	for i in sliders.size():
+		var slider: HSlider = sliders[i]
+		var bus: String = Preferences.BUSES[i]
+		slider.add_theme_icon_override("grabber", diamond)
+		slider.add_theme_icon_override("grabber_highlight", diamond)
+		slider.value = Preferences.get_volume(bus)
+		_update_label(slider, bus, slider.value)
+		slider.value_changed.connect(func(value: float):
+			Preferences.set_volume(bus, value)
+			_update_label(slider, bus, value)
+		)
+		slider.drag_ended.connect(func(_changed): $AudioClick.play())
+	for control in sliders + [%BackBtn, %WinOption, %VsyncCheck]:
+		control.mouse_entered.connect($AudioHover.play)
+		if control is BaseButton:
+			control.pressed.connect($AudioClick.play)
+		MenuStyle.focus(control)
+	%MasterSlider.grab_focus()
+	MenuStyle.appear($PanelContainer)
 
-	back_button.pressed.connect(_on_back_pressed)
-	
-	var interactables = [master_slider, music_slider, back_button, %WinOption, %VsyncCheck]
-	_hook_audio(interactables)
-	
-	_play_intro()
+func _update_label(slider: HSlider, bus: String, value: float) -> void:
+	var label := slider.get_parent().get_node("Label") as Label
+	label.text = "%s     %d%%" % ["Sound effects" if bus == "SFX" else bus, roundi(value * 100)]
 
-func _hook_audio(nodes: Array) -> void:
-	for node in nodes:
-		if node is BaseButton:
-			node.mouse_entered.connect(func(): audio_hover.play())
-			node.pressed.connect(func(): audio_click.play())
-		elif node is Slider:
-			node.mouse_entered.connect(func(): audio_hover.play())
-			node.drag_started.connect(func(): audio_click.play())
+func _back() -> void:
+	if _closing:
+		return
+	_closing = true
+	Preferences.save()
+	if overlay:
+		closed.emit()
+		queue_free()
+	else:
+		SceneTransition.change_scene("res://scenes/ui/main_menu.tscn")
 
-func _play_intro() -> void:
-	modulate.a = 0.0
-	panel.position.y += 60
-	
-	var tween = create_tween().set_parallel(true)
-	tween.tween_property(self, "modulate:a", 1.0, 0.4)
-	tween.tween_property(panel, "position:y", panel.position.y - 60, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-
-func _on_back_pressed() -> void:
-	await get_tree().create_timer(0.15).timeout
-	SceneTransition.change_scene("res://scenes/ui/main_menu.tscn")
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and is_node_ready():
+		Preferences.save()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
-		_on_back_pressed()
+		get_viewport().set_input_as_handled()
+		_back()

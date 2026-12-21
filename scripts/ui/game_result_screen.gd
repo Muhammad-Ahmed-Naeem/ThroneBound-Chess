@@ -9,6 +9,7 @@ signal rematch_requested
 signal main_menu_requested
 
 func _ready() -> void:
+	preload("res://scripts/ui/menu_style.gd").modal($CenterContainer/VBoxContainer)
 	rematch_button.pressed.connect(func(): rematch_requested.emit())
 	main_menu_button.pressed.connect(func(): main_menu_requested.emit())
 	hide()
@@ -39,3 +40,8 @@ func display_result(result: int, winner: int = -1) -> void:
 
 func hide_result() -> void:
 	hide()
+
+func _unhandled_input(event: InputEvent) -> void:
+	if visible and event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		main_menu_button.grab_focus()

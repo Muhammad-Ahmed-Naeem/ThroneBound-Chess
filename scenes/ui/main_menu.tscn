@@ -66,7 +66,7 @@ grow_horizontal = 2
 grow_vertical = 2
 texture = ExtResource("2_bg")
 expand_mode = 1
-stretch_mode = 6
+stretch_mode = 5
 
 [node name="Hotspots" type="Control" parent="Background"]
 layout_mode = 1
@@ -152,15 +152,18 @@ texture = SubResource("GradientTexture2D_Glow")
 expand_mode = 1
 
 [node name="AudioAmbient" type="AudioStreamPlayer" parent="."]
+bus = &"Music"
 stream = ExtResource("4_amb")
 volume_db = -10.0
 autoplay = true
 
 [node name="AudioHover" type="AudioStreamPlayer" parent="."]
+bus = &"SFX"
 stream = ExtResource("5_hov")
 volume_db = -5.0
 
 [node name="AudioClick" type="AudioStreamPlayer" parent="."]
+bus = &"SFX"
 stream = ExtResource("6_cli")
 volume_db = 0.0
 

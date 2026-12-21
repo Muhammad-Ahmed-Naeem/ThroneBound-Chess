@@ -1,5 +1,7 @@
 extends Control
 
+const MenuStyle := preload("res://scripts/ui/menu_style.gd")
+
 @onready var background = $Background
 @onready var play_btn = $Background/Hotspots/PlayBtn
 @onready var settings_btn = $Background/Hotspots/SettingsBtn
@@ -30,22 +32,43 @@ func _ready() -> void:
 		if glow:
 			glow.modulate.a = 0.0
 	
-	quit_confirm_panel.hide()
-	
+	background.resized.connect(_fit_hotspots)
+	_fit_hotspots()
+	_confirm_quit(false)
+	play_btn.grab_focus()
+	for button in _buttons:
+		MenuStyle.focus(button)
+
 	# Start with background completely dark, then fade in
 	background.modulate = Color(0, 0, 0, 1)
 	_play_intro_animation()
 
+func _fit_hotspots() -> void:
+	var art: Vector2 = background.texture.get_size()
+	var ratio: Vector2 = background.size / art
+	var hotspots := $Background/Hotspots
+	hotspots.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	hotspots.size = art * minf(ratio.x, ratio.y)
+	hotspots.position = (background.size - hotspots.size) * 0.5
+
+func _confirm_quit(active: bool) -> void:
+	quit_confirm_panel.visible = active
+	$Background/Hotspots.visible = not active
+	if active:
+		quit_no_btn.grab_focus()
+	else:
+		quit_btn.grab_focus()
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
 		if quit_confirm_panel.visible:
-			quit_confirm_panel.hide()
+			_confirm_quit(false)
 		else:
-			quit_confirm_panel.show()
+			_confirm_quit(true)
 
 func _play_intro_animation() -> void:
 	var tween = create_tween()
-	tween.tween_property(background, "modulate", Color(1, 1, 1, 1), 1.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_property(background, "modulate", Color(1, 1, 1, 1), 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 func _on_button_hover(btn: Button) -> void:
 	audio_hover.play()
@@ -70,16 +93,13 @@ func _on_button_down(btn: Button) -> void:
 		tween.tween_property(glow, "modulate:a", 0.6, 0.1).set_trans(Tween.TRANS_SINE)
 
 func _on_button_pressed(btn: Button) -> void:
-	# Small delay to allow the pulse animation and sound to register
-	await get_tree().create_timer(0.15).timeout
-	
 	if btn == play_btn:
 		SceneTransition.change_scene("res://scenes/ui/game_setup.tscn")
 	elif btn == settings_btn:
 		SceneTransition.change_scene("res://scenes/ui/settings_menu.tscn")
 	elif btn == quit_btn:
-		quit_confirm_panel.show()
+		_confirm_quit(true)
 	elif btn == quit_yes_btn:
 		get_tree().quit()
 	elif btn == quit_no_btn:
-		quit_confirm_panel.hide()
+		_confirm_quit(false)
