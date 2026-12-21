@@ -1,15 +1,17 @@
 @echo off
-set GODOT="C:\Users\great\OneDrive\Desktop\Godot_v4.7.1-stable_win64_console.exe"
-echo Running tests...
-%GODOT% --headless -s tests\test_board_state.gd
-%GODOT% --headless -s tests\test_move_generator.gd
-%GODOT% --headless -s tests\test_move_execution.gd
-%GODOT% --headless -s tests\test_chess_rules.gd
-%GODOT% --headless -s tests\test_special_moves.gd
-%GODOT% --headless -s tests\test_game_endings.gd
-%GODOT% --headless -s tests\test_draw_rules.gd
-%GODOT% --headless -s tests\test_chess_game.gd
-%GODOT% --headless -s tests\test_fen_generator.gd
-%GODOT% --headless -s tests\test_stockfish_adapter.gd
-%GODOT% --headless -s tests\test_captured_hud.gd
-echo Done.
+setlocal
+cd /d "%~dp0"
+if not defined GODOT set "GODOT=%USERPROFILE%\OneDrive\Desktop\Godot_v4.8-dev7_win64_console.exe"
+if not exist "%GODOT%" (
+    echo Set GODOT to the Godot 4.8 console executable.
+    exit /b 1
+)
+set failures=0
+for %%T in (tests\test_*.gd) do (
+    echo Running %%T
+    "%GODOT%" --headless --log-file .godot/test.log -s "%%T"
+    if errorlevel 1 set /a failures+=1
+    findstr /C:"ERROR:" /C:"FAILED" .godot\test.log >nul && set /a failures+=1
+)
+if not "%failures%"=="0" exit /b 1
+echo All tests passed.

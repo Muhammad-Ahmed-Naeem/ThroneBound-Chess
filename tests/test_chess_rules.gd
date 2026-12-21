@@ -78,8 +78,9 @@ func test_legal_move_filtering():
 	
 	# King cannot move into check
 	var king_moves = rules.generate_legal_moves(board, wk.position)
+	assert(king_moves.size() == 4, "The king can step to d1, d2, f1 or f2")
 	for move in king_moves:
-		assert(move.to_position.x != 3 and move.to_position.x != 5, "King moves to d1 or f1 should be safe, e.g. not e-file if it was attacked")
+		assert(move.to_position.x in [3, 5], "The friendly rook occupies e2")
 		assert(rules.is_square_attacked(board, move.to_position, ChessTypes.PieceColor.BLACK) == false, "King cannot move into check")
 
 func test_pawn_attacks():

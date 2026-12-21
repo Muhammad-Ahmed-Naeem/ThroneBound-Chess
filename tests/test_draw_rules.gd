@@ -71,7 +71,11 @@ func test_threefold_repetition():
 	board.set_piece(wk.position, wk)
 	board.set_piece(bk.position, bk)
 	
-	# Initial
+	# Neither king is on its home square. Keep rights identical across cycles.
+	history.white_can_castle_kingside = false
+	history.white_can_castle_queenside = false
+	history.black_can_castle_kingside = false
+	history.black_can_castle_queenside = false
 	history.record_position(board, ChessTypes.PieceColor.WHITE)
 	assert(rules.is_draw_by_repetition(history) == false)
 	
@@ -85,7 +89,7 @@ func test_threefold_repetition():
 	exec.execute_move(board, m2, history)
 	history.record_position(board, ChessTypes.PieceColor.WHITE)
 	
-	# Move 3: W King b1->a1 (Position 2nd time)
+	# Move 3: W King b1->a1
 	var m3 = ChessMove.new(Vector2i(1, 0), Vector2i(0, 0), wk)
 	exec.execute_move(board, m3, history)
 	history.record_position(board, ChessTypes.PieceColor.BLACK)
