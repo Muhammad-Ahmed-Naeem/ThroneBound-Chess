@@ -130,9 +130,11 @@ func _ready() -> void:
 	assert(board.game_hud.turn_label.text == "Black to move")
 	board.game_hud.get_node("PauseButton").pressed.emit()
 	board.pause_menu.main_menu_button.pressed.emit()
-	await _scene("MainMenu")
+	menu = await _scene("MainMenu")
 	print("AI pause, resume, move and main menu passed")
-	get_tree().quit()
+	_escape()
+	assert(menu.quit_confirm_panel.visible)
+	menu.quit_yes_btn.pressed.emit()
 
 func _scene(expected: String) -> Node:
 	while SceneTransition.transitioning:

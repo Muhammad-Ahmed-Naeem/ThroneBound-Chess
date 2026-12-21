@@ -89,26 +89,26 @@
 - **Mathematical Picking:** Uses `Plane(Vector3.UP, 0.0).intersects_ray(origin, normal)` to perform input detection against the mathematical XZ plane instead of utilizing expensive Physics/Collider bodies.
 - **BoardView:** Orchestrates the 3D generation of squares and pieces and handles mouse interactions. It intercepts clicks, builds requests, and delegates them to `ChessGame.try_move()`.
 - **PieceController:** Manages purely the visual instantiation and mesh updates (e.g. promoting mesh shape). Driven entirely by the `BoardView` synchronizing its list of active logical pieces.
-- **MoveVisualizer:** Receives an array of `ChessMove` instances from `ChessGame` when a piece is clicked, and paints flat planes over target squares (green for normal, red for capture) independent of rules engines.
+- **MoveVisualizer:** Receives an array of `ChessMove` instances from `ChessGame` when a piece is clicked, and draws pooled markers over target squares (teal dots for moves, vermilion rings for captures) independent of rules engines.
 - **Intentionally Deferred:** No animations, complex UI, settings, Stockfish, or polished VFX are added. The goal is technical validation of the core bridge logic.
 
 ## 13. Milestone 7: Presentation Smoothness & Visual Feedback
 - **Tween-based Movement:** `PieceController` replaces instant translation with mathematical Tween interpolation. It interpolates its logical path over 0.25 seconds.
-- **Selection Feedback:** `BoardView` instructs selected pieces to elevate slightly along the Y-axis via Tweening to clearly indicate active selection.
+- **Selection Feedback:** `BoardView` draws a gold outline around the selected square and keeps the piece planted.
 - **Input Locking:** `BoardView` strictly ignores all new `_unhandled_input` while `_is_animating` is true, ensuring rapid or overlapping clicks do not desync the visual interpolations.
-- **Capture Response:** Captured pieces undergo a rapid scaling Tween to zero via `Tween.TRANS_BACK` before being freed. A generic response designed solely for prototype clarity.
-- **Last Move Highlighting:** Added subtle yellow planes tracking the `from` and `to` positions of the previously executed `ChessMove` to aid logical readability.
+- **Capture Response:** Section 18 describes the current capture and tray choreography.
+- **Last Move Highlighting:** A translucent gold wash tracks the last destination.
 - **Synchronization Strategy:** Leveraged Godot's `Signal` pipeline dynamically binding to `move_completed` to await dynamic tween lengths without blocking `ChessGame`'s headless simulation capability.
 
 ## 14. Milestone 8: Game-Ready Assets & Combat Visuals
 - **Asset Integration:** Successfully imported 3D static meshes for all pieces and board. Integrated them into `PieceController` with procedural scaling to match logical square size.
 - **Graveyard System:** Eliminated pieces are no longer freed instantly. They are procedurally animated (tumbled) into neat, organized rows on the left (captured White) and right (captured Black) sides of the board.
-- **Capture Presentation:** Added `CapturePresentationManager` as a dedicated orchestration class for captures. It takes control of the attacker and defender pieces and puppets them through a procedural combat sequence ("Hop and Smash") before returning control to the board. 
+- **Capture Presentation:** Added `CapturePresentationManager` as a dedicated orchestration class for captures. It takes control of the attacker and defender pieces and puppets them through a procedural combat sequence before returning control to the board.
 - **Core Separation:** The manager remains completely isolated from the `ChessGame`. It only reads the visual `PieceController` instances and the `ChessMove`. Input is locked (`_is_animating` via `_animations_pending`) until the sequence finishes, ensuring perfect visual synchronization with the already-advanced logical state.
-- **Edge Cases:** Safely handles Promotion (attacker visually updates before combat) and En Passant (finds defender via `move.captured_piece.position` instead of destination square).
+- **Edge Cases:** Safely handles Promotion (the pawn changes mesh after arrival) and En Passant (finds defender via `move.captured_piece.position` instead of destination square).
 
 ## 15. Milestone 9: Environment, VFX & Audio Foundation
-- **Procedural Environment:** Introduced `EnvironmentManager` to construct a stylized dark fantasy Throne Room entirely procedurally (using CSG primitives). This avoids heavy textures and external asset dependencies while providing scale and depth.
+- **Procedural Environment:** Introduced `EnvironmentManager` to construct a stylized dark fantasy Throne Room entirely procedurally (using shared meshes and simple box and cylinder geometry). This avoids heavy textures and external asset dependencies while providing scale and depth.
 - **Lighting Strategy:** Employs a `DirectionalLight3D` key light (moonlight) and warm `OmniLight3D` nodes (torchlight) with subtle fog/glow to create atmosphere without compromising the readability of the chess pieces.
 - **VFX Integration:** Created `VFXController` to manage procedural generic particle effects (e.g., impact dust/sparks using `GPUParticles3D`). This is directly triggered during the "strike" phase of `CapturePresentationManager`.
 - **Audio Architecture:** Built a clean event-driven `AudioController` to manage spatialized sound (`AudioStreamPlayer3D`). It allows transparent injection of `.wav`/`.ogg` files later without altering the presentation calling logic.
@@ -120,12 +120,12 @@
 - **SceneTransition Autoload:** A minimal autoload (`SceneTransition`) is used exclusively to hold the active `GameConfiguration` and trigger scene swaps. It is intentionally restricted from becoming a global GameManager.
 - **UI Components:**
   - `MainMenu`: Application entry point. Handles Play, Settings, Quit.
-  - `GameSetup`: Configures the match (e.g. Local 2 Player vs AI). "VS AI" is deliberately visually disabled to prepare for future Stockfish integration without rewriting the UI.
+  - `GameSetup`: Configures the match (e.g. Local 2 Player vs AI). The side and difficulty controls appear in VS AI mode.
   - `GameHUD`: Minimalist overlay indicating current turn and check state. Displayed within the `ChessBoard` scene.
   - `PauseMenu`: Overlays the match on `ESC`. Safely pauses the `SceneTree` while remaining interactive, preventing rogue input to the `BoardView`.
   - `GameResultScreen`: Appears upon terminal game states (Checkmate/Draw). Evaluates winner purely from `ChessGame` data.
   - `SettingsMenu`: Manages volume (Master, Music, SFX via Godot's audio buses) and window modes. Saves persistently using `ConfigFile` to `user://settings.cfg`.
-- **Intentionally Deferred:** Stockfish/AI gameplay, piece-specific signature combat, and online networking remain excluded.
+
 
 ## 17. Milestone 11: Stockfish AI Integration
 - **Strict Orchestration Architecture:** AI is cleanly bridged as an external recommender. `ChessGame` remains the absolute sovereign authority over rules, movement validation, check, and board states.
@@ -165,18 +165,18 @@ CapturePresentationManager          [ORCHESTRATOR — unchanged public API]
 
 | Piece | Identity | Mechanism | Duration |
 |-------|----------|-----------|----------|
-| **Pawn** | Infantry spear thrust | Backward lean → fast lunge → thrust snap | ~0.82s |
+| **Pawn** | Infantry spear thrust | Backward lean → fast lunge → thrust snap | ~0.90s |
 | **Knight** | Mounted charge | Rear up → arc trajectory with live rotation → heavy impact | ~1.1s |
-| **Bishop** | Magical ranged spell | Stay on square → cast bob → magical orb projectile → advance | ~1.0s |
-| **Rook** | Siege tower arrow | Stay on square → power pulse → bolt projectile → advance | ~0.85s |
-| **Queen** | Elegant sword strike | Fast approach → sweeping slash rotation → elegant settle | ~0.95s |
-| **King** | Heavy dignified strike | Slow deliberate approach → strong lean → single slam → hold pose | ~1.15s |
+| **Bishop** | Magical ranged spell | Stay on square → cast bob → magical orb projectile → advance | ~1.29s |
+| **Rook** | Siege tower volley | Power pulse → three staggered arrows → advance | ~1.18s |
+| **Queen** | Elegant sword strike | Fast approach → sweeping slash rotation → elegant settle | ~0.84s |
+| **King** | Heavy dignified strike | Slow deliberate approach → strong lean → single slam → hold pose | ~1.05s |
 
 ### Projectile System
 - **`ProjectileController`** — Reusable Node3D. No physics body. Tween-based arc or straight trajectory.
-- **MAGICAL** type: Glowing cyan orb with particle trail and pulsing OmniLight.
-- **PHYSICAL_ARROW** type: Narrow dark capsule mesh oriented along travel direction, subtle trail.
-- Both types call an impact callback on arrival and clean themselves up via deferred `queue_free`.
+- The bishop fires a cyan orb with a halo, two animated torus rings, an omni light and a 40-particle trail.
+- The rook launches three arrows at 0, 50 and 100 ms with lateral offsets of −0.4, 0 and +0.4. Each has a shaft, steel tip and three fins. The first impact starts the defender reaction.
+- One orb and three arrows live under the board's VFX controller. Each releases its callback at impact, stops the trail and returns to the pool after the particles expire.
 
 ### Defender Reaction System
 - **`DefenderReaction`** — Two reaction types: `PHYSICAL_MELEE` (low arc tumble) and `RANGED_IMPACT` (high upward burst).
@@ -189,7 +189,7 @@ CapturePresentationManager          [ORCHESTRATOR — unchanged public API]
 `CaptureContext` uses `move.captured_piece.position` (not `move.to_position`) to compute `defender_world`. All choreographies target the actual captured pawn position, not the destination square.
 
 ### Audio Integration
-8 new audio events added to `AudioController` with CC0-licensed Kenney assets. All events gracefully fall back to silence or the existing `capture_impact.wav` if files are missing. Missing audio never breaks a capture sequence.
+Movement and combat use the SFX bus. The knight charge starts at takeoff. Kenney supplies the weapon and spell sounds. The shared defeat cue is `defeat_clash.ogg` by starninjas. The old explosion and tumble cues are silent and their WAV files are no longer loaded.
 
 ### VFX Additions (VFXController)
 - `play_magical_impact_vfx()` — Blue-purple arcane burst for Bishop
@@ -201,4 +201,50 @@ CapturePresentationManager          [ORCHESTRATOR — unchanged public API]
 **None.** Zero modifications to `BoardState`, `ChessPiece`, `ChessMove`, `MoveGenerator`, `MoveExecutor`, `ChessRules`, `GameHistory`, or `ChessGame`.
 
 ### Asset Licensing
-All externally sourced audio is CC0 (Kenney.nl). Full documentation in `licenses/ASSET_SOURCES.md`.
+See `licenses/ASSET_SOURCES.md` for asset credits and `licenses/STOCKFISH_LICENSE.md` for external process isolation. This pass adds no external assets.
+
+## 19. Godot 4.8 presentation and lifecycle
+
+The Windows development build uses Godot 4.8 dev7 and Forward+. The project targets 60 FPS. Timings vary by hardware and display synchronization.
+
+### Coordinates and materials
+
+- The board uses one mesh with 64 quads at Y = 0. Each center is (2 × file, 0, 2 × rank). The playable bounds are −1 through 15 on both axes. Each quad samples an inset region of the original 2048 px board atlas. The frame and brass reveal are separate geometry below the plane.
+- The camera is orthographic. Looking toward +Z projects +X left, so `board_view.gdshader` reflects the 3D image before the HUD. `pick_square()` reverses that reflection before intersecting Y = 0. Coordinate text uses the same projected centers. Local play locks input through the camera turn. VS AI keeps the human side near.
+- All six models share a scale of 1.26 / 26.506 at square size 2. The measured base width and height in world units are below. The raw knight faces +Z, so White rests at zero yaw and Black at π. Each mesh uses its rotated bottom-center offset.
+
+| Piece | Maximum base span | Height |
+| --- | ---: | ---: |
+| Pawn | 0.92 | 1.69 |
+| Rook | 1.26 | 1.98 |
+| Knight | 1.24 | 2.17 |
+| Bishop | 1.21 | 2.30 |
+| Queen | 1.23 | 2.54 |
+| King | 1.24 | 2.75 |
+
+- Depth-tested unshaded markers share a plane. The last move sits at 0.01 and legal moves and selection at 0.015. Each tray spans two files of eight slots with spacing 2. Its top is at Y = 0. Captures fill the inner file first.
+- `EnvironmentManager` owns the only environment, a shadowed directional key, unshadowed fill and local lights, non-volumetric fog and glow. Eight reusable bursts share spark, dust and flare resources. The VFX controller submits particle and projectile materials under the table during startup.
+
+### Match and menu state
+
+The move signal supplies the authoritative piece references. BoardView updates their old keys in one pass. Capture completion waits for both the attacker's settle and the defender's tray landing. Restart removes piece nodes with their bound tweens, cancels the camera turn and pending AI delay, stops audio and clears pooled effects. Stockfish starts only for VS AI. A stopped UCI search must return its bestmove before another request begins.
+
+The Preferences autoload applies Master, Music, SFX, window mode and VSync at startup. The menu previews changes immediately and saves to `user://settings.cfg` on Back, Escape or window close. Fullscreen uses exclusive mode. Borderless uses Godot's native fullscreen mode. Pause owns its settings overlay. Escape closes the topmost overlay, and canceling promotion leaves the position unchanged.
+
+### Verification
+
+Use `run_tests.bat` for the eleven headless scripts. Override `GODOT` with the absolute console executable path on another machine. On a clean checkout import the project first. Run these additional scenes from the project root with the same executable.
+
+| Arguments | Checks |
+| --- | --- |
+| `--headless res://tests/integration/board_checks.tscn` | Geometry, picking, markers, footprints and slots |
+| `res://tests/integration/combat_checks.tscn` | Both colors, six attackers, interrupted volleys and casts, frame times and orphan counts |
+| `res://tests/integration/combat_checks.tscn -- --stockfish` | Same captures through the external Windows engine |
+| `res://tests/integration/flow_checks.tscn -- --test-settings` | Menu navigation, display modes, special moves, results, pause and AI resume |
+| `res://tests/integration/flow_checks.tscn -- --test-settings --reload` | Relaunch and verify the isolated preferences saved by the preceding run |
+
+The combat scene also checks that no active tweens or orphan nodes remain after exiting during an arrow volley. It accepts `--profile` after the argument separator to disable VSync and raise its temporary cap to 120 FPS. Check the console for errors and the final completion message. The flow tests use `.godot/test-settings.cfg` and require Stockfish.
+
+### Open chess-core issue
+
+The standalone repetition test exercises `GameHistory` directly. In a new `ChessGame`, calling `get_legal_moves_for_square(Vector2i(6, 0))` reduces the position-key count from one to zero. Simulation restores through `GameHistory.pop_state()`, which drops the initial key. Playing `g1f3 g8f6 f3g1 f6g8` twice consequently leaves the game ongoing at the third occurrence of the initial position. This issue predates the presentation work. The protected core is unchanged and the UI continues to use only the core's result.

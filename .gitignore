@@ -4,5 +4,8 @@
 # Log files
 *.log
 
+# Unpacked source audio archive, outside the game asset tree
+/kenney_impact_temp/Audio/*.ogg.import
+
 # Third-party binaries
 assets/bin/stockfish/stockfish*

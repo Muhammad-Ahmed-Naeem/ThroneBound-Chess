@@ -14,11 +14,16 @@ func _process(_delta: float) -> void:
 	last_tick = now
 
 func _ready() -> void:
+	if "--profile" in OS.get_cmdline_user_args():
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+		Engine.max_fps = 120
 	var ai := "--stockfish" in OS.get_cmdline_user_args()
 	SceneTransition.current_config.game_mode = GameConfiguration.GameMode.VS_AI if ai else GameConfiguration.GameMode.LOCAL_2_PLAYER
 	board = preload("res://scenes/chess/chess_board.tscn").instantiate()
 	add_child(board)
 	await get_tree().create_timer(0.7).timeout
+	print("Viewport ", get_viewport().get_texture().get_size() if DisplayServer.get_name() != "headless" else Vector2.ZERO,
+			" VSync ", DisplayServer.window_get_vsync_mode(), " frame limit ", Engine.max_fps)
 	var orphans := Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)
 	times.clear()
 	for color in [ColorSide.WHITE, ColorSide.BLACK]:
@@ -45,6 +50,10 @@ func _ready() -> void:
 			print("Capture ", color, " ", Type.keys()[type])
 			while board._is_animating:
 				await get_tree().process_frame
+	var elapsed := 0
+	for sample in times:
+		elapsed += sample
+	print("Average FPS ", snappedf(1000000.0 * times.size() / elapsed, 0.1))
 	times.sort()
 	print("Frame samples ", times.size(), " median/p95/p99/max us ", [times[times.size()/2], times[int(times.size()*0.95)], times[int(times.size()*0.99)],times.back()])
 	for type in [Type.ROOK, Type.BISHOP]:
@@ -63,7 +72,9 @@ func _ready() -> void:
 	await get_tree().create_timer(0.43).timeout
 	board.queue_free()
 	await get_tree().create_timer(0.9).timeout
-	print("Combat checks complete, orphan nodes ", Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+	assert(get_tree().get_processed_tweens().is_empty(), "A presentation tween survived scene exit")
+	assert(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT) == 0)
+	print("Combat checks complete, no orphan nodes or active tweens")
 	get_tree().quit()
 
 func _orient(square: Vector2i, color: int) -> Vector2i:

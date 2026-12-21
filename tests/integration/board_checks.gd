@@ -33,6 +33,11 @@ func _check_grid() -> void:
 				var move := ChessMove.new(Vector2i.ZERO, square, board._pieces[Vector2i.ZERO].logical_piece)
 				board._visualizer.show_last_move(move, board.SQUARE_SIZE)
 				board._visualizer.show_legal_moves([move], board.SQUARE_SIZE)
+				assert(board._visualizer._legal[0].material_override == board._visualizer._dot)
+				var capture := ChessMove.new(Vector2i.ZERO, square, move.moving_piece,
+						board._pieces[Vector2i(0,7)].logical_piece)
+				board._visualizer.show_legal_moves([capture], board.SQUARE_SIZE)
+				assert(board._visualizer._legal[0].material_override == board._visualizer._ring)
 				assert(board._visualizer._last.position.is_equal_approx(center + Vector3.UP * 0.01))
 				assert(board._visualizer._legal[0].position.is_equal_approx(center + Vector3.UP * 0.015))
 	board._camera_pivot.rotation.y = 0
