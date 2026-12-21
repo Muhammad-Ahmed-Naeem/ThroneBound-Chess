@@ -44,7 +44,7 @@ static func _melee_reaction(
 	graveyard_target: Vector3,
 	on_arrive: Callable
 ) -> void:
-	var t = defender.get_tree().create_tween()
+	var t = defender.create_tween()
 	t.set_parallel(true)
 
 	# XZ slide to graveyard
@@ -53,13 +53,14 @@ static func _melee_reaction(
 
 	# Upward arc and back down
 	t.tween_property(defender, "position:y", 2.8, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	t.tween_property(defender, "position:y", 0.0, 0.26).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN).set_delay(0.24)
+	t.tween_property(defender, "position:y", graveyard_target.y, 0.26).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN).set_delay(0.24)
 
 	# Tumble rotation
 	t.tween_property(mesh, "rotation", Vector3(PI * 2.0, PI * 1.5, 0.3), 0.50)
 
 	t.chain().tween_callback(func():
-		_reset_defender_rotation(defender)
+		defender.position = graveyard_target
+		defender.reset_visual_transform()
 		if on_arrive.is_valid():
 			on_arrive.call()
 	)
@@ -71,7 +72,7 @@ static func _ranged_reaction(
 	graveyard_target: Vector3,
 	on_arrive: Callable
 ) -> void:
-	var t = defender.get_tree().create_tween()
+	var t = defender.create_tween()
 	t.set_parallel(true)
 
 	# XZ slide to graveyard
@@ -80,13 +81,14 @@ static func _ranged_reaction(
 
 	# Stronger upward burst from projectile hit
 	t.tween_property(defender, "position:y", 3.6, 0.22).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
-	t.tween_property(defender, "position:y", 0.0, 0.33).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN).set_delay(0.22)
+	t.tween_property(defender, "position:y", graveyard_target.y, 0.33).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN).set_delay(0.22)
 
 	# Wild tumble
 	t.tween_property(mesh, "rotation", Vector3(PI * 2.5, PI * 2.0, PI * 0.5), 0.55)
 
 	t.chain().tween_callback(func():
-		_reset_defender_rotation(defender)
+		defender.position = graveyard_target
+		defender.reset_visual_transform()
 		if on_arrive.is_valid():
 			on_arrive.call()
 	)
@@ -97,24 +99,10 @@ static func _simple_slide(
 	graveyard_target: Vector3,
 	on_arrive: Callable
 ) -> void:
-	var t = defender.get_tree().create_tween()
+	var t = defender.create_tween()
 	t.set_parallel(true)
-	t.tween_property(defender, "position:x", graveyard_target.x, 0.45)
-	t.tween_property(defender, "position:z", graveyard_target.z, 0.45)
+	t.tween_property(defender, "position", graveyard_target, 0.45)
 	t.chain().tween_callback(func():
 		if on_arrive.is_valid():
 			on_arrive.call()
 	)
-
-# Restore rotation to the correct rest orientation for this piece type
-static func _reset_defender_rotation(defender: PieceController) -> void:
-	if not is_instance_valid(defender):
-		return
-	var mesh = defender.get_mesh_instance()
-	if not is_instance_valid(mesh):
-		return
-	var is_white = (defender.logical_piece.color == ChessTypes.PieceColor.WHITE)
-	if defender.logical_piece.type == ChessTypes.PieceType.KNIGHT:
-		mesh.rotation = Vector3(0, PI / 2.0 if is_white else -PI / 2.0, 0)
-	else:
-		mesh.rotation = Vector3.ZERO

@@ -1,38 +1,30 @@
-[gd_scene load_steps=5 format=3 uid="uid://cb5yvqnhxw7s2"]
+[gd_scene load_steps=7 format=3 uid="uid://cb5yvqnhxw7s2"]
 
 [ext_resource type="Script" path="res://scripts/presentation/board_view.gd" id="1_bdview"]
 [ext_resource type="PackedScene" uid="uid://gamehud123" path="res://scenes/ui/game_hud.tscn" id="2_hud"]
 [ext_resource type="PackedScene" uid="uid://pausemenu123" path="res://scenes/ui/pause_menu.tscn" id="3_pause"]
 [ext_resource type="PackedScene" uid="uid://gameresult123" path="res://scenes/ui/game_result_screen.tscn" id="4_result"]
 
-[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_abc12"]
-sky_top_color = Color(0.384314, 0.454902, 0.54902, 1)
-sky_horizon_color = Color(0.64625, 0.65575, 0.67075, 1)
-ground_bottom_color = Color(0.2, 0.168627, 0.133333, 1)
-ground_horizon_color = Color(0.64625, 0.65575, 0.67075, 1)
+[ext_resource type="Shader" path="res://assets/board_view.gdshader" id="5_flip"]
 
-[sub_resource type="Sky" id="Sky_def34"]
-sky_material = SubResource("ProceduralSkyMaterial_abc12")
-
-[sub_resource type="Environment" id="Environment_ghi56"]
-background_mode = 2
-sky = SubResource("Sky_def34")
-tonemap_mode = 2
-glow_enabled = true
+[sub_resource type="ShaderMaterial" id="BoardViewMaterial"]
+shader = ExtResource("5_flip")
 
 [node name="ChessBoard" type="Node3D"]
 script = ExtResource("1_bdview")
-
-[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
-environment = SubResource("Environment_ghi56")
 
 [node name="Camera3D" type="Camera3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 0.5, 0.866025, 0, -0.866025, 0.5, 7, 10, 12)
 current = true
 
-[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
-transform = Transform3D(0.866025, -0.25, 0.433013, 0, 0.866025, 0.5, -0.5, -0.433013, 0.75, 7, 10, 7)
-shadow_enabled = true
+[node name="BoardOrientation" type="ColorRect" parent="."]
+material = SubResource("BoardViewMaterial")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
 
 [node name="CanvasLayer" type="CanvasLayer" parent="."]
 

@@ -1,55 +1,64 @@
 class_name MoveVisualizer
 extends Node3D
 
-var _highlights: Array[Node3D] = []
-var _last_move_highlights: Array[Node3D] = []
+const MARKER := preload("res://assets/board_marker.gdshader")
+var _plane := PlaneMesh.new()
+var _legal: Array[MeshInstance3D] = []
+var _selected: MeshInstance3D
+var _last: MeshInstance3D
+var _dot := _style(2, Color("34c5ac"))
+var _ring := _style(3, Color("ff503d"))
+
+func _style(shape: int, color: Color) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = MARKER
+	mat.set_shader_parameter("shape", shape)
+	mat.set_shader_parameter("tint", color)
+	mat.render_priority = 0 if shape == 0 else 1
+	return mat
+
+func _ready() -> void:
+	_plane.size = Vector2.ONE
+	_last = _marker(_style(0, Color("ffc44c61")))
+	_selected = _marker(_style(1, Color("ffbf40")))
+	for i in 27: # Queen on a central square
+		_legal.append(_marker(_dot))
+
+func _marker(mat: Material) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	node.mesh = _plane
+	node.material_override = mat
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.hide()
+	add_child(node)
+	return node
+
+func _place(node: MeshInstance3D, square: Vector2i, size: float, y := 0.015) -> void:
+	node.position = Vector3(square.x * size, y, square.y * size)
+	node.scale = Vector3(size, 1, size)
+	node.show()
+
+func show_selection(square: Vector2i, size: float) -> void:
+	_place(_selected, square, size)
 
 func show_legal_moves(moves: Array[ChessMove], square_size: float) -> void:
 	clear_visuals()
-	
+	var seen := {}
 	for move in moves:
-		var highlight = MeshInstance3D.new()
-		var plane = PlaneMesh.new()
-		plane.size = Vector2(square_size * 0.9, square_size * 0.9)
-		highlight.mesh = plane
-		
-		var mat = StandardMaterial3D.new()
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		
-		if move.is_capture():
-			mat.albedo_color = Color(1.0, 0.2, 0.2, 0.6) # Red for capture
-		else:
-			mat.albedo_color = Color(0.2, 1.0, 0.2, 0.6) # Green for normal
-			
-		highlight.material_override = mat
-		
-		# Slightly elevated to avoid Z-fighting
-		highlight.position = Vector3(move.to_position.x * square_size, 0.1, move.to_position.y * square_size)
-		
-		add_child(highlight)
-		_highlights.append(highlight)
+		if seen.has(move.to_position):
+			continue # Promotion choices share a destination.
+		var marker := _legal[seen.size()]
+		seen[move.to_position] = true
+		marker.material_override = _ring if move.is_capture() else _dot
+		_place(marker, move.to_position, square_size)
 
 func clear_visuals() -> void:
-	for h in _highlights:
-		h.queue_free()
-	_highlights.clear()
+	_selected.hide()
+	for marker in _legal:
+		marker.hide()
+
+func clear_last_move() -> void:
+	_last.hide()
 
 func show_last_move(move: ChessMove, square_size: float) -> void:
-	for h in _last_move_highlights:
-		h.queue_free()
-	_last_move_highlights.clear()
-	
-	for pos in [move.to_position]:
-		var highlight = MeshInstance3D.new()
-		var plane = PlaneMesh.new()
-		plane.size = Vector2(square_size, square_size)
-		highlight.mesh = plane
-		
-		var mat = StandardMaterial3D.new()
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.albedo_color = Color(1.0, 1.0, 0.2, 0.3) # Subtle yellow
-		highlight.material_override = mat
-		highlight.position = Vector3(pos.x * square_size, 0.05, pos.y * square_size)
-		
-		add_child(highlight)
-		_last_move_highlights.append(highlight)
+	_place(_last, move.to_position, square_size, 0.01)

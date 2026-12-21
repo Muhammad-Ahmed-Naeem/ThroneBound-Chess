@@ -8,32 +8,28 @@ var logical_piece: ChessPiece
 var _mesh_instance: MeshInstance3D
 var _last_known_type: int = -1
 var _is_selected: bool = false
-var _base_y: float = 0.0
+var _rest_offset: Vector3
+var _rest_scale: Vector3
 
 func setup(p: ChessPiece, square_size: float) -> void:
 	logical_piece = p
 	_mesh_instance = MeshInstance3D.new()
 	add_child(_mesh_instance)
 	
-	_update_mesh()
+	_update_mesh(square_size)
 	position = Vector3(logical_piece.position.x * square_size, 0, logical_piece.position.y * square_size)
 
-func update_visuals(_square_size: float) -> void:
+func update_visuals(square_size: float) -> void:
 	if _last_known_type != logical_piece.type:
-		_update_mesh()
+		_update_mesh(square_size)
 
 func set_selected(selected: bool) -> void:
-	if _is_selected == selected: return
+	# Selection is rendered on the board so the base stays planted.
 	_is_selected = selected
-	var t = get_tree().create_tween()
-	if _is_selected:
-		t.tween_property(_mesh_instance, "position:y", _base_y + 0.5, 0.15)
-	else:
-		t.tween_property(_mesh_instance, "position:y", _base_y, 0.15)
 
 func move_to(target_pos: Vector2i, square_size: float) -> Tween:
 	var target_world = Vector3(target_pos.x * square_size, 0, target_pos.y * square_size)
-	var t = get_tree().create_tween()
+	var t = create_tween()
 	t.tween_property(self, "position", target_world, 0.25).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	t.tween_callback(func(): move_completed.emit())
 	return t
@@ -44,14 +40,15 @@ func get_mesh_instance() -> MeshInstance3D:
 	return _mesh_instance
 
 func get_base_rotation() -> Vector3:
-	var is_white = (logical_piece.color == ChessTypes.PieceColor.WHITE)
-	if logical_piece.type == ChessTypes.PieceType.KNIGHT:
-		return Vector3(0, PI/2.0 if is_white else -PI/2.0, 0)
+	# Both raw knight meshes point along +Z (ears at -Z, muzzle at +Z).
+	if _last_known_type == ChessTypes.PieceType.KNIGHT and logical_piece.color == ChessTypes.PieceColor.BLACK:
+		return Vector3(0, PI, 0)
 	return Vector3.ZERO
 
 func reset_visual_transform() -> void:
 	_mesh_instance.rotation = get_base_rotation()
-	_mesh_instance.scale = Vector3(_mesh_instance.scale.x, _mesh_instance.scale.y, _mesh_instance.scale.z) # Keep calibrated scale
+	_mesh_instance.scale = _rest_scale
+	_mesh_instance.position = _rest_offset
 
 # --- Milestone 12: Combat Presentation Helpers ---
 
@@ -71,16 +68,17 @@ func face_direction(world_dir: Vector3) -> void:
 	if world_dir.length_squared() < 0.0001:
 		return
 	_mesh_instance.rotation.y = atan2(world_dir.x, world_dir.z)
+	_mesh_instance.position = _rest_offset.rotated(Vector3.UP, _mesh_instance.rotation.y - get_base_rotation().y)
 
 func trigger_impact_shake() -> Tween:
-	var t = get_tree().create_tween()
+	var t = create_tween()
 	var original_scale = _mesh_instance.scale
 	t.tween_property(_mesh_instance, "scale", original_scale * 1.2, 0.05)
 	t.tween_property(_mesh_instance, "scale", original_scale, 0.1)
 	return t
 
 func animate_capture(target_pos: Vector3) -> Tween:
-	var t = get_tree().create_tween()
+	var t = create_tween()
 	t.set_parallel(true)
 	
 	# Slide to the graveyard X/Z
@@ -96,16 +94,13 @@ func animate_capture(target_pos: Vector3) -> Tween:
 	
 	# Finish and reset rotation
 	t.chain().tween_callback(func():
-		var is_white = (logical_piece.color == ChessTypes.PieceColor.WHITE)
-		if logical_piece.type == ChessTypes.PieceType.KNIGHT:
-			_mesh_instance.rotation = Vector3(0, PI/2.0 if is_white else -PI/2.0, 0)
-		else:
-			_mesh_instance.rotation = Vector3.ZERO
+		reset_visual_transform()
 		capture_completed.emit()
 	)
 	
 	return t
 
+static var _ebony_finish: StandardMaterial3D
 static var _mesh_cache_white: Dictionary = {}
 static var _mesh_cache_black: Dictionary = {}
 
@@ -129,6 +124,12 @@ static func _load_meshes() -> void:
 		
 		if w_node: _mesh_cache_white[type] = _get_mesh(w_node)
 		if b_node: _mesh_cache_black[type] = _get_mesh(b_node)
+	# Gentle cool fill keeps the ebony silhouettes legible on dark squares.
+	var ebony: Mesh = _mesh_cache_black[ChessTypes.PieceType.PAWN]
+	_ebony_finish = ebony.surface_get_material(0).duplicate() as StandardMaterial3D
+	_ebony_finish.emission_enabled = true
+	_ebony_finish.emission = Color("292635")
+	scene.free()
 
 static func _find_child_recursive(node: Node, prefix: String) -> Node:
 	if node.name.to_lower().begins_with(prefix.to_lower()): return node
@@ -143,44 +144,21 @@ static func _get_mesh(node: Node) -> Mesh:
 		if c is MeshInstance3D: return c.mesh
 	return null
 
-func _update_mesh() -> void:
+func _update_mesh(_square_size: float) -> void:
 	_last_known_type = logical_piece.type
 	PieceController._load_meshes()
 	
 	var is_white = (logical_piece.color == ChessTypes.PieceColor.WHITE)
 	var cache = _mesh_cache_white if is_white else _mesh_cache_black
 	
-	if cache.has(logical_piece.type) and cache[logical_piece.type] != null:
-		var mesh = cache[logical_piece.type]
-		_mesh_instance.mesh = mesh
-		
-		var aabb = mesh.get_aabb()
-		var piece_width = max(aabb.size.x, aabb.size.z)
-		if piece_width > 0.001:
-			var scale_factor = 1.1 / piece_width # Calibrated scale
-			_mesh_instance.scale = Vector3(scale_factor, scale_factor, scale_factor)
-			
-			var center_x = aabb.position.x + aabb.size.x / 2.0
-			var center_z = aabb.position.z + aabb.size.z / 2.0
-			_mesh_instance.position.x = -center_x * scale_factor
-			_mesh_instance.position.z = -center_z * scale_factor
-			_base_y = -aabb.position.y * scale_factor
-			
-			# Orient Knights to face forward
-			if logical_piece.type == ChessTypes.PieceType.KNIGHT:
-				# Mesh might be facing X or -X originally. Rotate by 90 degrees to face Z.
-				# We'll try 90 degrees for white and -90 for black.
-				_mesh_instance.rotation.y = PI/2.0 if is_white else -PI/2.0
-			else:
-				_mesh_instance.rotation.y = 0.0
-		else:
-			_mesh_instance.scale = Vector3(1, 1, 1)
-			_base_y = 0.0
-			
-		_mesh_instance.material_override = null
-	else:
-		print("Failed to find mesh for type: ", logical_piece.type)
-		_base_y = 0.0
-		
-	if not _is_selected:
-		_mesh_instance.position.y = _base_y
+	_mesh_instance.mesh = cache[logical_piece.type]
+	_mesh_instance.material_override = null if is_white else _ebony_finish
+	var bounds := _mesh_instance.mesh.get_aabb()
+	# Preserve the sculptor's relative dimensions (including the smaller pawn).
+	# The widest base is the rook, 26.506 model units across.
+	var factor := 0.63 * _square_size / 26.506
+	_rest_scale = Vector3.ONE * factor
+	var anchor := bounds.get_center()
+	anchor.y = bounds.position.y
+	_rest_offset = (-anchor * factor).rotated(Vector3.UP, get_base_rotation().y)
+	reset_visual_transform()

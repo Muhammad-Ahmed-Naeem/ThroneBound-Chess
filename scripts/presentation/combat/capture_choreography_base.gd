@@ -26,17 +26,7 @@ func _execute_impl(ctx: CaptureContext) -> void:
 ## Rotate attacker mesh to face world-space direction.
 ## Uses the mesh's existing Y offset so orientation doesn't shift the piece's visual baseline.
 func _face_target(attacker: PieceController, target_pos: Vector3) -> void:
-	var dir = target_pos - attacker.global_position
-	dir.y = 0.0
-	if dir.length_squared() < 0.0001:
-		return
-	var mesh = attacker.get_mesh_instance()
-	if not is_instance_valid(mesh):
-		return
-	var angle = atan2(dir.x, dir.z)
-	# Preserve existing mesh rotation on X/Z from the base calibration
-	mesh.rotation.y = angle
-
+	attacker.face_direction(target_pos - attacker.global_position)
 
 ## Smoothly tween attacker mesh rotation toward target direction.
 func _face_target_smooth(attacker: PieceController, target_pos: Vector3, duration: float) -> void:

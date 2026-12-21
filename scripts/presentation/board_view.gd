@@ -65,7 +65,11 @@ func _ready() -> void:
 		remove_child(camera)
 		_camera_pivot.add_child(camera)
 		
-		camera.position = Vector3(0.0, 12.0, -9.0)
+		camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+		camera.position = Vector3(0, 26, -16)
+		camera.far = 68
+		get_viewport().size_changed.connect(_fit_camera)
+		_fit_camera()
 		camera.look_at(_camera_pivot.global_position, Vector3.UP)
 		
 		# Milestone 12: register pivot with VFXController for combat camera shake
@@ -87,6 +91,7 @@ func start_match() -> void:
 	get_tree().paused = false
 	
 	_game.start_new_game()
+	_visualizer.clear_last_move()
 	_clear_selection()
 	
 	for pc in _pieces.values():
@@ -141,29 +146,30 @@ func _check_ai_turn() -> void:
 		_stockfish.request_move(_game, SceneTransition.current_config.ai_difficulty)
 
 func _generate_board() -> void:
-	var scene = preload("res://assets/models/pieces/scene.gltf").instantiate()
-	var board_node = PieceController._find_child_recursive(scene, "board")
-	
-	if board_node:
-		var mesh_instance = MeshInstance3D.new()
-		var mesh = PieceController._get_mesh(board_node)
-		mesh_instance.mesh = mesh
-		
-		# Apply calibrated scale
-		var aabb = mesh.get_aabb()
-		var scale_factor = 19.0 / max(aabb.size.x, aabb.size.z)
-		mesh_instance.scale = Vector3(scale_factor, scale_factor, scale_factor)
-		
-		# Center the board correctly at (7.0, 0, 7.0) with calibrated offset
-		var center_offset = aabb.position + (aabb.size / 2.0)
-		var target_pos = Vector3(7.0, 0.0, 7.2) # Includes Z offset of 0.2
-		mesh_instance.position = target_pos - (center_offset * scale_factor)
-		# Ensure the top of the board is slightly below Y=0
-		mesh_instance.position.y -= (aabb.position.y + aabb.size.y) * scale_factor + 0.1
-		
-		add_child(mesh_instance)
-	else:
-		print("Failed to find board mesh in gltf")
+	# Board_baseColor is a 2048px atlas. Its checker region has uneven
+	# boundaries. Inset each UV island to keep adjacent colors out of mipmaps.
+	const U := [5, 113, 225, 332, 442, 551, 662, 770, 878]
+	const V := [1030, 1140, 1251, 1359, 1470, 1578, 1688, 1796, 1904]
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for rank in 8:
+		for file in 8:
+			var center := chess_to_world(Vector2i(file, rank))
+			var row := 7 - rank # dark a1
+			for corner in [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.ZERO, Vector2.ONE, Vector2.DOWN]:
+				var uv := Vector2(U[file] + 6 if corner.x == 0 else U[file+1] - 6,
+						V[row] + 6 if corner.y == 0 else V[row+1] - 6)
+				surface.set_uv(uv / 2048.0)
+				surface.set_normal(Vector3.UP)
+				surface.add_vertex(center + Vector3(corner.x - 0.5, 0, corner.y - 0.5) * SQUARE_SIZE)
+	var finish := ShaderMaterial.new()
+	finish.shader = preload("res://assets/inlay.gdshader")
+	finish.set_shader_parameter("wood", preload("res://assets/models/pieces/textures/Board_baseColor.png"))
+	var board := MeshInstance3D.new()
+	board.name = "PlayingSurface"
+	board.mesh = surface.commit()
+	board.material_override = finish
+	add_child(board)
 
 func _generate_pieces() -> void:
 	var all = _game.get_board().get_all_pieces()
@@ -256,10 +262,8 @@ func _on_move_executed(move: ChessMove) -> void:
 		var count = graveyard.size()
 		graveyard.append(defender_pc)
 		
-		var target_x = -4.0 if is_white else 18.0
-		var target_z = float(count) * 1.2
-		var target_world = Vector3(target_x, 0, target_z)
-		
+		var target_world := EnvironmentManager.graveyard_slot(is_white, count)
+
 		_capture_manager.capture_presentation_finished.connect(_on_piece_animation_done, CONNECT_ONE_SHOT)
 		_capture_manager.play_capture_sequence(attacker_pc, defender_pc, move, SQUARE_SIZE, target_world, _vfx_controller, _audio_controller)
 			
@@ -299,15 +303,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		var camera = get_viewport().get_camera_3d()
 		if not camera: return
 		
-		var mouse_pos = event.position
-		var origin = camera.project_ray_origin(mouse_pos)
-		var normal = camera.project_ray_normal(mouse_pos)
-		
-		var plane = Plane(Vector3.UP, 0.0)
-		var hit = plane.intersects_ray(origin, normal)
-		if hit != null:
-			var chess_pos = world_to_chess(hit)
-			_handle_square_click(chess_pos)
+		_handle_square_click(pick_square(event.position))
+
+func pick_square(screen_pos: Vector2) -> Vector2i:
+	# Invert the presentation-only reflection in board_view.gdshader.
+	screen_pos.x = get_viewport().get_visible_rect().size.x - screen_pos.x
+	var camera := get_viewport().get_camera_3d()
+	var hit = Plane(Vector3.UP, 0).intersects_ray(
+		camera.project_ray_origin(screen_pos), camera.project_ray_normal(screen_pos))
+	return world_to_chess(hit) if hit != null else Vector2i(-1, -1)
 
 func _handle_square_click(pos: Vector2i) -> void:
 	if pos.x < 0 or pos.x > 7 or pos.y < 0 or pos.y > 7:
@@ -336,15 +340,12 @@ func _handle_square_click(pos: Vector2i) -> void:
 	var clicked_piece = _game.get_board().get_piece(pos)
 	if clicked_piece != null and clicked_piece.color == _game.get_current_turn():
 		_selected_pos = pos
-		if _pieces.has(pos):
-			_pieces[pos].set_selected(true)
 		_legal_moves_cache = _game.get_legal_moves_for_square(pos)
 		_visualizer.show_legal_moves(_legal_moves_cache, SQUARE_SIZE)
+		_visualizer.show_selection(pos, SQUARE_SIZE)
 
 func _clear_selection() -> void:
 	if _selected_pos != Vector2i(-1, -1):
-		if _pieces.has(_selected_pos):
-			_pieces[_selected_pos].set_selected(false)
 		_selected_pos = Vector2i(-1, -1)
 	_legal_moves_cache.clear()
 	_visualizer.clear_visuals()
@@ -374,12 +375,18 @@ func world_to_chess(pos: Vector3) -> Vector2i:
 
 const GameConfigClass = preload("res://scripts/ui/game_configuration.gd")
 
+func _fit_camera() -> void:
+	var screen := get_viewport().get_visible_rect().size
+	var camera := _camera_pivot.get_child(0) as Camera3D
+	camera.size = maxf(21.0, 29.0 * screen.y / maxf(screen.x, 1))
+
 func _update_camera_for_turn(turn: int, instant: bool = false) -> void:
 	if not _camera_pivot: return
-	
-	if SceneTransition.current_config.game_mode == GameConfigClass.GameMode.LOCAL_2_PLAYER:
+	var config := SceneTransition.current_config
+	if config.game_mode == GameConfigClass.GameMode.VS_AI:
+		_camera_pivot.rotation.y = PI if config.player_color == GameConfigClass.PlayerColor.BLACK else 0.0
+	else:
 		var target_rotation_y = 0.0 if turn == ChessTypes.PieceColor.WHITE else PI
-		
 		if instant:
 			_camera_pivot.rotation.y = target_rotation_y
 		else:
