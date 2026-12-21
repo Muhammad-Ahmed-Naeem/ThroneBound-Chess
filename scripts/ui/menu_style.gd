@@ -55,3 +55,32 @@ static func modal(content: VBoxContainer) -> void:
 static func appear(control: Control) -> void:
 	control.modulate.a = 0
 	control.create_tween().tween_property(control, "modulate:a", 1.0, 0.18)
+
+static func option(target: OptionButton) -> void:
+	button(target)
+	target.custom_minimum_size = Vector2(216,48)
+	target.add_theme_font_size_override("font_size", 18)
+	for state in ["normal", "hover", "pressed"]:
+		var style := box(Color("17151a") if state == "normal" else Color("322824"), Color("8f734d"))
+		style.content_margin_left = 16
+		style.content_margin_right = 12
+		target.add_theme_stylebox_override(state, style)
+	var popup := target.get_popup()
+	popup.add_theme_stylebox_override("panel", box(Color("18151a"),BRASS))
+	popup.add_theme_stylebox_override("hover", box(Color("543531"),BRASS))
+	popup.add_theme_constant_override("v_separation", 16)
+	popup.add_theme_constant_override("item_start_padding", 15)
+	popup.add_theme_font_override("font",FONT)
+	popup.add_theme_font_size_override("font_size",18)
+	popup.add_theme_color_override("font_color",IVORY)
+
+static func headline(label: Label) -> void:
+	label.add_theme_font_override("font",FONT)
+	label.add_theme_color_override("font_color",IVORY)
+	label.add_theme_font_size_override("font_size",43)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+static func caption(label: Label, size: int = 19) -> void:
+	label.add_theme_font_override("font",FONT)
+	label.add_theme_color_override("font_color",Color("e4d6bf"))
+	label.add_theme_font_size_override("font_size",size)

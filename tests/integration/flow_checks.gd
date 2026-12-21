@@ -9,10 +9,18 @@ func _ready() -> void:
 		push_error("Supply -- --test-settings")
 		get_tree().quit(1)
 		return
+	if DisplayServer.get_name() != "headless":
+		await get_tree().create_timer(1.4).timeout
+		assert(is_equal_approx(Soundscape._score.volume_db, -8.0))
 	await get_tree().process_frame
 	get_tree().current_scene = null
 	SceneTransition.change_scene("res://scenes/ui/main_menu.tscn")
 	var menu = await _scene("MainMenu")
+	assert(get_viewport().get_camera_3d() != null)
+	assert(Soundscape._score.bus == "Music" and Soundscape._score.stream.loop)
+	assert(Soundscape._focus.bus == "SFX" and Soundscape._confirm.bus == "SFX")
+	if DisplayServer.get_name() != "headless":
+		assert(Soundscape._score.playing)
 	_escape()
 	assert(menu.quit_confirm_panel.visible)
 	_escape()
@@ -21,6 +29,8 @@ func _ready() -> void:
 	var settings = await _scene("SettingsMenu")
 	if "--reload" in OS.get_cmdline_user_args():
 		assert(settings.get_node("%MasterSlider").value == 0.5)
+		assert(settings.get_node("%MusicSlider").value == 0)
+		assert(AudioServer.is_bus_mute(AudioServer.get_bus_index("Music")))
 		assert(settings.get_node("%SFXSlider").value == 0.25)
 		assert(not settings.get_node("%VsyncCheck").button_pressed)
 		assert(settings.get_node("%WinOption").selected == Preferences.Mode.BORDERLESS)
@@ -28,7 +38,7 @@ func _ready() -> void:
 			assert(DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN)
 			assert(DisplayServer.window_get_vsync_mode() == DisplayServer.VSYNC_DISABLED)
 		print("Reloaded saved display and audio preferences")
-		get_tree().quit()
+		Soundscape.request_quit()
 		return
 	settings.get_node("%MasterSlider").value = 0.5
 	settings.get_node("%MusicSlider").value = 0
@@ -56,11 +66,13 @@ func _ready() -> void:
 	Engine.time_scale = 4
 	await _moves("e2e4")
 	var pause = board.pause_menu
+	var camera := get_viewport().get_camera_3d()
 	_escape()
 	assert(pause.visible and get_tree().paused)
 	for keyboard in [true, false]:
 		pause.settings_button.pressed.emit()
 		await get_tree().process_frame
+		assert(get_viewport().get_camera_3d() == camera)
 		if keyboard:
 			_escape()
 		else:
@@ -70,6 +82,8 @@ func _ready() -> void:
 	_escape()
 	assert(not get_tree().paused and board._pieces.has(Vector2i(4,3)))
 	await _moves("a7a6 e4e5 d7d5 e5d6")
+	if DisplayServer.get_name() != "headless":
+		assert(is_equal_approx(Soundscape._score.volume_db, -15.0))
 	assert(board._graveyard_black.size() == 1 and not board._pieces.has(Vector2i(3,4)))
 	board.start_match()
 	await _moves("e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 e1g1")

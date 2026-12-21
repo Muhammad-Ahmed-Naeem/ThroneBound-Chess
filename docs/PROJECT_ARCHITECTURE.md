@@ -232,6 +232,14 @@ The move signal supplies the authoritative piece references. BoardView updates t
 
 The Preferences autoload applies Master, Music, SFX, window mode and VSync at startup. The menu previews changes immediately and saves to `user://settings.cfg` on Back, Escape or window close. Fullscreen uses exclusive mode. Borderless uses Godot's native fullscreen mode. Pause owns its settings overlay. Escape closes the topmost overlay, and canceling promotion leaves the position unchanged.
 
+### Title scene and audio
+
+The main menu, setup and standalone settings share `menu_backdrop.tscn`. Its camera looks across the original glTF board at the two king meshes. The candle lights, focus falloff and camera motion run in real time. The crown and action ornaments are drawn with Godot controls. Settings opened from Pause skips the entire backdrop so the active match keeps its camera and environment.
+
+The `Soundscape` autoload owns one looping Music player and two short SFX voices for menu actions. Music continues under overlays and fades from −8 dB in menus to −15 dB during play. Headless runs skip music playback. Window close and Quit share the fade and shutdown path. The editable arrangement and wooden contact synthesis are in `tools/audio/render_chamber.py`. Runtime builds only need the imported audio files.
+
+`AudioController` plays spatial SFX on the board. Its transform mirrors the camera's horizontal axis to match the reflected 3D image. A normal move plays one wooden contact at the end of the movement. Castling uses the king's landing. Captures retain the six distinct sound sequences.
+
 ### Verification
 
 Use `run_tests.bat` for the eleven headless scripts. Override `GODOT` with the absolute console executable path on another machine. On a clean checkout import the project first. Run these additional scenes from the project root with the same executable.
@@ -244,7 +252,7 @@ Use `run_tests.bat` for the eleven headless scripts. Override `GODOT` with the a
 | `res://tests/integration/flow_checks.tscn -- --test-settings` | Menu navigation, display modes, special moves, results, pause and AI resume |
 | `res://tests/integration/flow_checks.tscn -- --test-settings --reload` | Relaunch and verify the isolated preferences saved by the preceding run |
 
-The board checks verify the imported mesh, four recessed corners, original materials, projection and tray framing through the orbit. The combat scene also checks that no active tweens or orphan nodes remain after exiting during an arrow volley. It accepts `--profile` after the argument separator to disable VSync and raise its temporary cap to 120 FPS. Check the console for errors and the final completion message. The flow tests use `.godot/test-settings.cfg` and require Stockfish.
+The board checks verify the imported mesh, four recessed corners, original materials, projection, tray framing through the orbit, right-button inspection, automatic camera return and spatial audio placement from both seats. The combat scene also checks that no active tweens or orphan nodes remain after exiting during an arrow volley. It accepts `--profile` after the argument separator to disable VSync and raise its temporary cap to 120 FPS. Check the console for errors and the final completion message. The flow tests use `.godot/test-settings.cfg` and require Stockfish.
 
 ### Open chess-core issue
 

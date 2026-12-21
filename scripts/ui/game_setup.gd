@@ -2,92 +2,49 @@ extends Control
 
 const MenuStyle := preload("res://scripts/ui/menu_style.gd")
 
-@onready var panel = $PanelContainer
-@onready var local_btn = %LocalBtn
-@onready var ai_btn = %AiBtn
-@onready var options_panel = $PanelContainer/Margin/MainVBox/Columns/OptionsPanel
-@onready var color_options = %ColorOptions
-@onready var diff_options = %DiffOptions
-@onready var back_btn = %BackBtn
-@onready var start_btn = %StartBtn
+@onready var local_btn := %LocalBtn
+@onready var ai_btn := %AiBtn
+@onready var color_options := %ColorOptions
+@onready var diff_options := %DiffOptions
+@onready var back_btn := %BackBtn
+@onready var start_btn := %StartBtn
 
-@onready var audio_hover = $AudioHover
-@onready var audio_click = $AudioClick
-
-var _config = GameConfiguration.new()
-
-var style_normal: StyleBox
-var style_active: StyleBox
-var style_hover_normal: StyleBox
-var style_hover_active: StyleBox
-
-var color_dark = Color(0.05, 0.02, 0.01, 1)
-var color_light = Color(0.95, 0.9, 0.8, 1)
+var _config := GameConfiguration.new()
 
 func _ready() -> void:
-	style_normal = ai_btn.get_theme_stylebox("normal")
-	style_hover_normal = ai_btn.get_theme_stylebox("hover")
-	style_active = local_btn.get_theme_stylebox("normal")
-	style_hover_active = local_btn.get_theme_stylebox("hover")
-	
-	local_btn.pressed.connect(_on_local_pressed)
-	ai_btn.pressed.connect(_on_ai_pressed)
-	back_btn.pressed.connect(_on_back_pressed)
-	start_btn.pressed.connect(_on_start_pressed)
-	
-	color_options.add_item("Play as White", GameConfiguration.PlayerColor.WHITE)
-	color_options.add_item("Play as Black", GameConfiguration.PlayerColor.BLACK)
-	
+	MenuStyle.headline(%Heading)
+	for label in [%ColorLabel, %DifficultyLabel, %LocalHint, %First]:
+		MenuStyle.caption(label)
+	%Camera.add_theme_color_override("font_color", Color("d5c5ab"))
+	%Camera.add_theme_font_size_override("font_size", 16)
+	color_options.add_item("White", GameConfiguration.PlayerColor.WHITE)
+	color_options.add_item("Black", GameConfiguration.PlayerColor.BLACK)
 	diff_options.add_item("Easy", GameConfiguration.AIDifficulty.EASY)
 	diff_options.add_item("Medium", GameConfiguration.AIDifficulty.MEDIUM)
 	diff_options.add_item("Hard", GameConfiguration.AIDifficulty.HARD)
-	diff_options.select(1) # Medium
-	
-	_hook_audio([local_btn, ai_btn, back_btn, start_btn, color_options, diff_options])
-	
-	_on_local_pressed()
-	for control in [local_btn, ai_btn, color_options, diff_options, start_btn, back_btn]:
-		MenuStyle.focus(control)
-	local_btn.grab_focus()
-	MenuStyle.appear(panel)
+	diff_options.select(1)
+	for option in [color_options, diff_options]:
+		MenuStyle.option(option)
+	MenuStyle.button(back_btn)
+	MenuStyle.button(start_btn, true)
+	_select_mode(false)
+	for action in [local_btn, ai_btn, color_options, diff_options, start_btn, back_btn]:
+		Soundscape.bind(action)
+	local_btn.pressed.connect(_select_mode.bind(false))
+	ai_btn.pressed.connect(_select_mode.bind(true))
+	back_btn.pressed.connect(_back)
+	start_btn.pressed.connect(_on_start_pressed)
+	MenuStyle.appear($Center)
 
-func _hook_audio(nodes: Array) -> void:
-	for node in nodes:
-		if node is BaseButton:
-			node.mouse_entered.connect(func(): audio_hover.play())
-			node.pressed.connect(func(): audio_click.play())
+func _select_mode(computer: bool) -> void:
+	_config.game_mode = GameConfiguration.GameMode.VS_AI if computer else GameConfiguration.GameMode.LOCAL_2_PLAYER
+	%Local.visible = not computer
+	%Options.visible = computer
+	MenuStyle.button(local_btn, not computer)
+	MenuStyle.button(ai_btn, computer)
+	(ai_btn if computer else local_btn).grab_focus()
 
-func _set_button_active(btn: Button, active: bool) -> void:
-	if active:
-		btn.add_theme_stylebox_override("normal", style_active)
-		btn.add_theme_stylebox_override("hover", style_hover_active)
-		btn.add_theme_stylebox_override("pressed", style_active)
-		btn.add_theme_color_override("font_color", color_light)
-		btn.add_theme_color_override("font_hover_color", color_light)
-		btn.add_theme_color_override("font_pressed_color", color_light)
-		btn.add_theme_color_override("font_focus_color", color_light)
-	else:
-		btn.add_theme_stylebox_override("normal", style_normal)
-		btn.add_theme_stylebox_override("hover", style_hover_normal)
-		btn.add_theme_stylebox_override("pressed", style_hover_normal)
-		btn.add_theme_color_override("font_color", color_dark)
-		btn.add_theme_color_override("font_hover_color", color_dark)
-		btn.add_theme_color_override("font_pressed_color", color_dark)
-		btn.add_theme_color_override("font_focus_color", color_dark)
-
-func _on_local_pressed() -> void:
-	_config.game_mode = GameConfiguration.GameMode.LOCAL_2_PLAYER
-	options_panel.hide()
-	_set_button_active(local_btn, true)
-	_set_button_active(ai_btn, false)
-
-func _on_ai_pressed() -> void:
-	_config.game_mode = GameConfiguration.GameMode.VS_AI
-	options_panel.show()
-	_set_button_active(ai_btn, true)
-	_set_button_active(local_btn, false)
-
-func _on_back_pressed() -> void:
+func _back() -> void:
 	SceneTransition.change_scene("res://scenes/ui/main_menu.tscn")
 
 func _on_start_pressed() -> void:
@@ -98,4 +55,5 @@ func _on_start_pressed() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
-		_on_back_pressed()
+		get_viewport().set_input_as_handled()
+		_back()
