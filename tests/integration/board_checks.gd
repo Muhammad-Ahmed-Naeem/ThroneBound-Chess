@@ -9,9 +9,10 @@ func _ready() -> void:
 	_check_grid()
 	_check_pieces()
 	_check_trays()
+	await _check_camera()
 	await get_tree().process_frame
 	print("Board checks complete")
-	get_tree().quit()
+	Soundscape.request_quit()
 
 func _check_grid() -> void:
 	var camera := get_viewport().get_camera_3d()
@@ -60,6 +61,34 @@ func _check_grid() -> void:
 	board._rotate_view(0)
 	board._visualizer.clear_visuals()
 	board._visualizer.clear_last_move()
+
+func _check_camera() -> void:
+	var camera := get_viewport().get_camera_3d()
+	var center := get_viewport().get_visible_rect().get_center()
+	for yaw in [0.0, PI]:
+		board._rotate_view(yaw)
+		var rest := camera.global_transform
+		var drag := InputEventMouseButton.new()
+		drag.button_index = MOUSE_BUTTON_RIGHT
+		drag.position = center
+		drag.pressed = true
+		get_viewport().push_input(drag, true)
+		var motion := InputEventMouseMotion.new()
+		motion.position = center + Vector2(68, -52)
+		motion.relative = motion.position - center
+		get_viewport().push_input(motion, true)
+		assert(board._inspecting and not camera.global_transform.is_equal_approx(rest))
+		for file in [0, 7]:
+			var pos := board.chess_to_world(Vector2i(file, 4))
+			var speaker := board._audio_controller.to_global(pos)
+			var expected := camera.to_local(pos) * Vector3(-1, 1, 1)
+			assert(camera.to_local(speaker).distance_to(expected) < 0.0001)
+		drag.pressed = false
+		drag.position = Vector2(20, 20)
+		get_viewport().push_input(drag, true)
+		await get_tree().create_timer(0.4).timeout
+		assert(not board._inspecting and camera.global_transform.is_equal_approx(rest))
+		assert(board._selected_pos == Vector2i(-1, -1))
 
 func _check_pieces() -> void:
 	for piece: PieceController in board._pieces.values():

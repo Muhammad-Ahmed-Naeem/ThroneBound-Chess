@@ -1,11 +1,18 @@
 class_name AudioController
-extends Node
+extends Node3D
 
 var _sfx_movement: AudioStream
 
 func _ready() -> void:
-	_sfx_movement = _safe_load("res://assets/audio/movement.wav")
+	_sfx_movement = _safe_load("res://assets/audio/piece_settle.wav")
 	_ready_combat()
+
+# The board shader reverses screen X. Mirror positional cues in the same
+# camera plane so a landing on the viewer's left also sounds to the left.
+func align_listener(camera: Camera3D) -> void:
+	var view := camera.global_transform
+	var mirror := Transform3D(Basis.from_scale(Vector3(-1, 1, 1)), Vector3.ZERO)
+	global_transform = view * mirror * view.affine_inverse()
 
 func stop_all() -> void:
 	for player: AudioStreamPlayer3D in get_children():
@@ -19,7 +26,7 @@ func _safe_load(path: String) -> AudioStream:
 	return null
 
 func play_movement(pos: Vector3) -> void:
-	_play_3d(_sfx_movement, pos, "Movement", 8.0) # Boosted volume
+	_play_3d(_sfx_movement, pos, "Movement", 1.5)
 
 func play_capture_impact(pos: Vector3) -> void:
 	pass # Removed explosion sound as requested
@@ -38,10 +45,8 @@ func _play_3d(stream: AudioStream, pos: Vector3, event_name: String, volume_db: 
 	player.position = pos
 	player.autoplay = true
 	
-	# AAA audio design: slight pitch randomization prevents ear fatigue
-	player.pitch_scale = randf_range(0.85, 1.1)
+	player.pitch_scale = randf_range(0.94, 1.06)
 	
-	# Add some spatial tuning so it sounds good
 	player.max_distance = 50.0
 	player.unit_size = 12.0
 	player.bus = "SFX"
@@ -85,7 +90,7 @@ func _ready_combat() -> void:
 func play_spell_cast(pos: Vector3) -> void:
 	var stream = _sfx_spell_cast
 	if stream != null:
-		_play_3d(stream, pos, "SpellCast", -4.0)
+		_play_3d(stream, pos, "SpellCast", 4.0)
 
 # Bishop — magical impact on defender
 func play_spell_impact(pos: Vector3) -> void:
@@ -97,25 +102,25 @@ func play_spell_impact(pos: Vector3) -> void:
 func play_arrow_launch(pos: Vector3) -> void:
 	var stream = _sfx_arrow_launch if _sfx_arrow_launch != null else _sfx_movement
 	if stream != null:
-		_play_3d(stream, pos, "ArrowLaunch", 4.0)
+		_play_3d(stream, pos, "ArrowLaunch", 15.0)
 
 # Rook — arrow/bolt physical impact on defender
 func play_arrow_impact(pos: Vector3) -> void:
 	var stream = _sfx_arrow_impact
 	if stream != null:
-		_play_3d(stream, pos, "ArrowImpact")
+		_play_3d(stream, pos, "ArrowImpact", -5.0)
 
 # Queen / King — sword swing during attack
 func play_sword_swing(pos: Vector3) -> void:
 	var stream = _sfx_sword_swing
 	if stream != null:
-		_play_3d(stream, pos, "SwordSwing", 2.0)
+		_play_3d(stream, pos, "SwordSwing", -2.0)
 
 # Queen / King — sword impact on contact
 func play_sword_impact(pos: Vector3) -> void:
 	var stream = _sfx_sword_impact
 	if stream != null:
-		_play_3d(stream, pos, "SwordImpact")
+		_play_3d(stream, pos, "SwordImpact", -3.0)
 
 # Pawn — spear/thrust sound on contact
 func play_spear_thrust(pos: Vector3) -> void:
@@ -127,10 +132,10 @@ func play_spear_thrust(pos: Vector3) -> void:
 func play_defeat_clash(pos: Vector3) -> void:
 	var stream = _sfx_defeat_clash
 	if stream != null:
-		_play_3d(stream, pos, "DefeatClash")
+		_play_3d(stream, pos, "DefeatClash", -13.0)
 
 # Knight — horse charge / heavy movement sound
 func play_horse_charge(pos: Vector3) -> void:
 	var stream = _sfx_horse_charge if _sfx_horse_charge != null else _sfx_movement
 	if stream != null:
-		_play_3d(stream, pos, "HorseCharge", 6.0)
+		_play_3d(stream, pos, "HorseCharge", 1.0)

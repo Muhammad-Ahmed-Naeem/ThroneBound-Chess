@@ -10,6 +10,8 @@ signal main_menu_requested
 
 func _ready() -> void:
 	preload("res://scripts/ui/menu_style.gd").modal($CenterContainer/VBoxContainer)
+	for action in $CenterContainer.find_children("*", "Button", true, false):
+		Soundscape.bind(action)
 	rematch_button.pressed.connect(func(): rematch_requested.emit())
 	main_menu_button.pressed.connect(func(): main_menu_requested.emit())
 	hide()

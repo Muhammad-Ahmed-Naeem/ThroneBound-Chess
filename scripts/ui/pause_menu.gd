@@ -13,6 +13,8 @@ var _settings_instance
 
 func _ready() -> void:
 	preload("res://scripts/ui/menu_style.gd").modal($CenterContainer/VBoxContainer)
+	for action in $CenterContainer.find_children("*", "Button", true, false):
+		Soundscape.bind(action)
 	resume_button.pressed.connect(_on_resume_pressed)
 	restart_button.pressed.connect(_on_restart_pressed)
 	settings_button.pressed.connect(_on_settings_pressed)

@@ -55,6 +55,9 @@ var _black_view := false
 var _rotating := false
 
 func _ready() -> void:
+	var sound := get_node_or_null("/root/Soundscape")
+	if sound:
+		sound.bind($PauseButton)
 	preload("res://scripts/ui/menu_style.gd").button($PauseButton)
 	$PauseButton.pressed.connect(func(): pause_requested.emit())
 	resized.connect(queue_redraw)

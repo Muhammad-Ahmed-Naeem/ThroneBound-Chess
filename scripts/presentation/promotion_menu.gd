@@ -41,12 +41,14 @@ func _ready() -> void:
 		choice.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 		choice.add_theme_constant_override("v_separation", 10)
 		MenuStyle.button(choice)
+		Soundscape.bind(choice)
 		choice.pressed.connect(_choose.bind(type))
 		row.add_child(choice)
 	var back := Button.new()
 	back.text = "Cancel"
 	back.custom_minimum_size.y = 44
 	MenuStyle.button(back)
+	Soundscape.bind(back)
 	back.pressed.connect(_cancel)
 	column.add_child(back)
 	row.get_child(0).grab_focus()

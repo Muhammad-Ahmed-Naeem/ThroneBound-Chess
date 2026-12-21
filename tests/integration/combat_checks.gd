@@ -75,7 +75,7 @@ func _ready() -> void:
 	assert(get_tree().get_processed_tweens().is_empty(), "A presentation tween survived scene exit")
 	assert(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT) == 0)
 	print("Combat checks complete, no orphan nodes or active tweens")
-	get_tree().quit()
+	Soundscape.request_quit()
 
 func _orient(square: Vector2i, color: int) -> Vector2i:
 	return square if color == ColorSide.WHITE else Vector2i(7,7) - square

@@ -64,19 +64,6 @@
 
 ---
 
-## Audio Events Not Yet Covered by External Assets
-
-The following audio events fall back gracefully to existing sounds or silence:
-
-| Event | Fallback | Notes |
-|-------|----------|-------|
-| `spell_cast` | `capture_impact.wav` | metalClick.ogg deployed for actual cast |
-| `horse_charge` | `movement.wav` | footstep_wood.ogg deployed for actual use |
-
-All audio loading uses `_safe_load()` with graceful null fallback — a missing file never crashes or breaks a capture sequence.
-
----
-
 ### 4. OpenGameArt Sword Sounds
 
 **Asset:** 20 Sword Sound Effects (Attacks and Clashes)  
@@ -93,3 +80,7 @@ All audio loading uses `_safe_load()` with graceful null fallback — a missing 
 | Project Filename | Original Filename | Purpose |
 |-----------------|------------------|---------|
 | `defeat_clash.ogg` | `sword_clash.1.ogg` | Sharp, realistic sword clash when any piece is defeated |
+
+## Original chamber music and foley
+
+This project contains an original 32-bar score (`assets/audio/royal_chamber.ogg`, 87.36 seconds, 44.1 kHz stereo) and three synthesized wooden contact cues (`piece_settle.wav`, `ui/focus.wav`, `ui/confirm.wav`). The sounds were synthesized for Thronebound Chess from oscillators, filtered noise and simulated room reflections. No external recordings, sample libraries or third-party compositions were used. The editable arrangement and synthesis code live in `tools/audio/render_chamber.py`. The Python dependencies and Ogg encoder are offline development tools only. The original ambient and button WAVs remain archived and unused.

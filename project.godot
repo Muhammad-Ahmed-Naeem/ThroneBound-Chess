@@ -23,6 +23,7 @@ config/features=PackedStringArray("4.8", "Forward Plus")
 
 Preferences="*res://scripts/ui/preferences.gd"
 SceneTransition="*res://scripts/ui/scene_transition.gd"
+Soundscape="*res://scripts/ui/soundscape.gd"
 
 [display]
 

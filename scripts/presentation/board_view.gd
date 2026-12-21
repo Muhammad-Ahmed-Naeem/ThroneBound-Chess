@@ -228,7 +228,9 @@ func _on_move_executed(move: ChessMove) -> void:
 			continue
 		piece.move_completed.connect(_on_piece_animation_done, CONNECT_ONE_SHOT)
 		piece.move_to(destination, SQUARE_SIZE)
-		_audio_controller.play_movement(chess_to_world(destination))
+		if piece == attacker:
+			piece.move_completed.connect(_audio_controller.play_movement.bind(
+					chess_to_world(destination)), CONNECT_ONE_SHOT)
 
 	if defender:
 		var white := defender.logical_piece.color == ChessTypes.PieceColor.WHITE
@@ -395,6 +397,7 @@ func _fit_camera() -> void:
 	# stays inside the perspective frustum as its outer corner swings past.
 	camera.position += camera.basis.z * 14.0 * orbit
 	camera.fov = rad_to_deg(2 * atan(maxf(0.493, 0.85 * screen.y / screen.x))) + 4 * orbit
+	_audio_controller.align_listener(camera)
 
 func _rotate_view(angle: float) -> void:
 	_view_yaw = angle
