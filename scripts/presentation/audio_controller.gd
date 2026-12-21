@@ -2,14 +2,15 @@ class_name AudioController
 extends Node
 
 var _sfx_movement: AudioStream
-var _sfx_capture: AudioStream
-var _sfx_graveyard: AudioStream
 
 func _ready() -> void:
 	_sfx_movement = _safe_load("res://assets/audio/movement.wav")
-	_sfx_capture = _safe_load("res://assets/audio/capture_impact.wav")
-	_sfx_graveyard = _safe_load("res://assets/audio/graveyard_tumble.wav")
 	_ready_combat()
+
+func stop_all() -> void:
+	for player: AudioStreamPlayer3D in get_children():
+		player.stop()
+		player.queue_free()
 
 func _safe_load(path: String) -> AudioStream:
 	if ResourceLoader.exists(path):
@@ -42,8 +43,8 @@ func _play_3d(stream: AudioStream, pos: Vector3, event_name: String, volume_db: 
 	
 	# Add some spatial tuning so it sounds good
 	player.max_distance = 50.0
-	player.unit_size = 5.0
-	player.bus = "Master"
+	player.unit_size = 12.0
+	player.bus = "SFX"
 	
 	add_child(player)
 	

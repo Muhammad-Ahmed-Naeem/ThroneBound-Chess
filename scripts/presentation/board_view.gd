@@ -22,6 +22,8 @@ var _env_manager: EnvironmentManager
 var _vfx_controller: VFXController
 var _audio_controller: AudioController
 var _camera_pivot: Node3D
+var _turn_tween: Tween
+var _ai_delay: Tween
 
 const StockfishAdapterClass = preload("res://scripts/ai/stockfish_adapter.gd")
 var _stockfish: StockfishAdapterClass
@@ -33,13 +35,12 @@ var _stockfish: StockfishAdapterClass
 func _ready() -> void:
 	_game = ChessGame.new()
 	_game.move_executed.connect(_on_move_executed)
-	_game.start_new_game()
-	
 	_visualizer = MoveVisualizer.new()
 	add_child(_visualizer)
 	
 	_capture_manager = CaptureManager.new()
 	add_child(_capture_manager)
+	_capture_manager.capture_presentation_finished.connect(_on_piece_animation_done)
 	
 	_env_manager = EnvironmentManager.new()
 	add_child(_env_manager)
@@ -50,8 +51,9 @@ func _ready() -> void:
 	_audio_controller = AudioController.new()
 	add_child(_audio_controller)
 	
-	_stockfish = StockfishAdapterClass.new()
-	add_child(_stockfish)
+	if SceneTransition.current_config.game_mode == GameConfigClass.GameMode.VS_AI:
+		_stockfish = StockfishAdapterClass.new()
+		add_child(_stockfish)
 	
 	_generate_board()
 	
@@ -88,24 +90,27 @@ func _ready() -> void:
 	start_match()
 
 func start_match() -> void:
+	_stop_ai()
+	if _turn_tween:
+		_turn_tween.kill()
+	_capture_manager.cancel_sequence()
+	_vfx_controller.cancel_effects()
+	_audio_controller.stop_all()
+	_is_animating = false
+	_is_waiting_for_promotion = false
+	_animations_pending = 0
 	get_tree().paused = false
-	
 	_game.start_new_game()
 	_visualizer.clear_last_move()
 	_clear_selection()
-	
-	for pc in _pieces.values():
-		pc.queue_free()
+	for child in get_children():
+		if child is PieceController or child is PromotionMenu:
+			remove_child(child)
+			child.queue_free()
 	_pieces.clear()
-	
-	for pc in _graveyard_white:
-		pc.queue_free()
 	_graveyard_white.clear()
-	
-	for pc in _graveyard_black:
-		pc.queue_free()
 	_graveyard_black.clear()
-	
+
 	_generate_pieces()
 	
 	if game_hud:
@@ -121,7 +126,7 @@ func start_match() -> void:
 
 func _on_pause_menu_visibility_changed() -> void:
 	if pause_menu.visible:
-		_stockfish.stop_search()
+		_stop_ai()
 	else:
 		_check_ai_turn()
 
@@ -130,20 +135,21 @@ func _is_ai_turn() -> bool:
 	var ai_color = ChessTypes.PieceColor.BLACK if SceneTransition.current_config.player_color == GameConfigClass.PlayerColor.WHITE else ChessTypes.PieceColor.WHITE
 	return _game.get_current_turn() == ai_color
 
+func _stop_ai() -> void:
+	if _ai_delay:
+		_ai_delay.kill()
+	if _stockfish:
+		_stockfish.stop_search()
+
 func _check_ai_turn() -> void:
-	if _is_ai_turn() and not _game.is_game_over() and not get_tree().paused:
-		# Update UI slightly to show AI is thinking
-		if game_hud and game_hud.has_method("set_title"):
-			pass # In future we can set 'AI THINKING...'
-			
-		# Add a short, human-like reaction delay before requesting the move
-		await get_tree().create_timer(randf_range(0.5, 1.2)).timeout
-		
-		# Double check we are still valid after await
-		if _game.is_game_over() or get_tree().paused or not _is_ai_turn():
-			return
-			
+	if _is_animating or not _is_ai_turn() or _game.is_game_over() or get_tree().paused:
+		return
+	if _ai_delay:
+		_ai_delay.kill()
+	_ai_delay = create_tween()
+	_ai_delay.tween_callback(func():
 		_stockfish.request_move(_game, SceneTransition.current_config.ai_difficulty)
+	).set_delay(0.35)
 
 func _generate_board() -> void:
 	# Board_baseColor is a 2048px atlas. Its checker region has uneven
@@ -240,7 +246,6 @@ func _on_move_executed(move: ChessMove) -> void:
 		var flat_old = Vector2(pc.position.x, pc.position.z)
 		var flat_new = Vector2(new_world.x, new_world.z)
 		
-		pc.update_visuals(SQUARE_SIZE)
 		
 		if flat_old.distance_to(flat_new) > 0.1:
 			_animations_pending += 1
@@ -255,7 +260,7 @@ func _on_move_executed(move: ChessMove) -> void:
 		
 	if attacker_pc and defender_pc:
 		_animations_pending += 1
-		attacker_pc.update_visuals(SQUARE_SIZE) # Update immediately for promotion visuals
+
 		
 		var is_white = defender_pc.logical_piece.color == ChessTypes.PieceColor.WHITE
 		var graveyard = _graveyard_white if is_white else _graveyard_black
@@ -264,7 +269,6 @@ func _on_move_executed(move: ChessMove) -> void:
 		
 		var target_world := EnvironmentManager.graveyard_slot(is_white, count)
 
-		_capture_manager.capture_presentation_finished.connect(_on_piece_animation_done, CONNECT_ONE_SHOT)
 		_capture_manager.play_capture_sequence(attacker_pc, defender_pc, move, SQUARE_SIZE, target_world, _vfx_controller, _audio_controller)
 			
 	if _animations_pending == 0:
@@ -274,6 +278,8 @@ func _on_piece_animation_done() -> void:
 	if _animations_pending > 0:
 		_animations_pending -= 1
 	if _animations_pending == 0:
+		for piece: PieceController in _pieces.values():
+			piece.update_visuals(SQUARE_SIZE)
 		_is_animating = false
 		if game_hud:
 			game_hud.update_hud(_game.get_current_turn(), _game.is_current_player_in_check())
@@ -390,5 +396,7 @@ func _update_camera_for_turn(turn: int, instant: bool = false) -> void:
 		if instant:
 			_camera_pivot.rotation.y = target_rotation_y
 		else:
-			var tween = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-			tween.tween_property(_camera_pivot, "rotation:y", target_rotation_y, 0.8)
+			_is_animating = true
+			_turn_tween = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+			_turn_tween.tween_property(_camera_pivot, "rotation:y", target_rotation_y, 0.72)
+			_turn_tween.tween_callback(func(): _is_animating = false)

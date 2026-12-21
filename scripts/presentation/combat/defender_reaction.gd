@@ -61,6 +61,7 @@ static func _melee_reaction(
 	t.chain().tween_callback(func():
 		defender.position = graveyard_target
 		defender.reset_visual_transform()
+		defender.capture_completed.emit()
 		if on_arrive.is_valid():
 			on_arrive.call()
 	)
@@ -89,6 +90,7 @@ static func _ranged_reaction(
 	t.chain().tween_callback(func():
 		defender.position = graveyard_target
 		defender.reset_visual_transform()
+		defender.capture_completed.emit()
 		if on_arrive.is_valid():
 			on_arrive.call()
 	)
@@ -103,6 +105,7 @@ static func _simple_slide(
 	t.set_parallel(true)
 	t.tween_property(defender, "position", graveyard_target, 0.45)
 	t.chain().tween_callback(func():
+		defender.capture_completed.emit()
 		if on_arrive.is_valid():
 			on_arrive.call()
 	)

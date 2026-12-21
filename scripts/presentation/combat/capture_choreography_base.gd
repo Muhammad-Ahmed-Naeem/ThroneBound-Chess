@@ -38,7 +38,7 @@ func _face_target_smooth(attacker: PieceController, target_pos: Vector3, duratio
 	var mesh = attacker.get_mesh_instance()
 	if not is_instance_valid(mesh):
 		return
-	var t = attacker.get_tree().create_tween()
+	var t = attacker.create_tween()
 	t.tween_property(mesh, "rotation:y", angle, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
 
@@ -51,9 +51,9 @@ func _move_attacker(
 	trans: Tween.TransitionType = Tween.TRANS_SINE,
 	ease: Tween.EaseType = Tween.EASE_IN_OUT
 ) -> Tween:
-	var t = attacker.get_tree().create_tween()
+	var t = attacker.create_tween()
 	if arc_y > 0.0:
-		t.set_parallel(true)
+		t.set_parallel(true).chain()
 		t.tween_property(attacker, "position:x", to.x, duration).set_trans(trans).set_ease(ease)
 		t.tween_property(attacker, "position:z", to.z, duration).set_trans(trans).set_ease(ease)
 		# Y arc: up then down
@@ -120,7 +120,7 @@ func _generic_fallback(ctx: CaptureContext) -> void:
 
 	var attack_dir_xz = ctx.attack_dir
 	var approach_pos = ctx.target_world - (attack_dir_xz * 0.8)
-	var t = ctx.attacker.get_tree().create_tween()
+	var t = ctx.attacker.create_tween()
 
 	t.tween_property(ctx.attacker, "position", approach_pos, 0.22).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	t.tween_property(ctx.attacker, "position:y", 0.4, 0.10).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)

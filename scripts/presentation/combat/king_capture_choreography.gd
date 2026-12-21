@@ -30,34 +30,32 @@ func _execute_impl(ctx: CaptureContext) -> void:
 	# Approach stop: slightly further back than other melee pieces (king is restrained)
 	var approach_stop := ctx.defender_world - ctx.attack_dir * 1.0
 
-	var t := attacker.get_tree().create_tween()
+	var t := attacker.create_tween()
 
 	# 2. Deliberate approach — heavier, EASE_IN_OUT gives weight
 	t.tween_property(attacker, "position", approach_stop, _profile.approach_duration
 	).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 	# 3. Heavy anticipation: rise upward + strong backward lean
-	t.set_parallel(true)
+	t.set_parallel(true).chain()
 	t.tween_property(attacker, "position:y", 0.70, _profile.anticipation_duration
 	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	if is_instance_valid(mesh):
 		t.tween_property(mesh, "rotation:x", -0.38, _profile.anticipation_duration
 		).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
-	t.chain()
+	t.set_parallel(false)
 
 	# 4. Single powerful downward strike — attacker slams to target
-	t.set_parallel(true)
+	t.set_parallel(true).chain()
 	t.tween_property(attacker, "position", ctx.defender_world, _profile.attack_duration
-	).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
-	t.tween_property(attacker, "position:y", 0.0, _profile.attack_duration
 	).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
 	if is_instance_valid(mesh):
 		# Forward slam rotation — heavy downward arc
 		t.tween_property(mesh, "rotation:x", 0.32, _profile.attack_duration
 		).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
 
-	t.chain()
+	t.set_parallel(false)
 
 	# 5. Impact — strong hit
 	t.tween_callback(func():
@@ -87,14 +85,14 @@ func _execute_impl(ctx: CaptureContext) -> void:
 	t.tween_interval(_profile.impact_hold)
 
 	# 7. Dignified settle — slow, measured return to proper position
-	t.set_parallel(true)
+	t.set_parallel(true).chain()
 	t.tween_property(attacker, "position", ctx.target_world, _profile.settle_duration
 	).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	if is_instance_valid(mesh):
 		t.tween_property(mesh, "rotation:x", 0.0, _profile.settle_duration
 		).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
-	t.chain()
+	t.set_parallel(false)
 
 	# 8. Complete
 	t.tween_callback(func():

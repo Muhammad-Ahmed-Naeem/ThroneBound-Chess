@@ -7,6 +7,7 @@ const StockfishEngineClass = preload("res://scripts/ai/stockfish_engine.gd")
 
 var _engine: StockfishEngineClass
 var _current_game: ChessGame
+var _searching := false
 var _pending_request: bool = false
 var _pending_fen: String = ""
 var _pending_difficulty: int = 1
@@ -25,13 +26,15 @@ func request_move(game: ChessGame, difficulty: int) -> void:
 	_pending_fen = FenGeneratorClass.generate_fen(game)
 	_pending_difficulty = difficulty
 	
-	if _engine._is_ready:
+	if _engine._is_ready and not _searching:
 		_send_search_command()
 	else:
 		_pending_request = true
 		
 func stop_search() -> void:
-	if _engine._running:
+	_current_game = null
+	_pending_request = false
+	if _engine._running and _searching:
 		_engine.send_command("stop")
 		
 func _on_engine_ready() -> void:
@@ -40,6 +43,7 @@ func _on_engine_ready() -> void:
 		_send_search_command()
 
 func _send_search_command() -> void:
+	_searching = true
 	var depth = 5
 	var movetime = 500
 	
@@ -58,7 +62,13 @@ func _send_search_command() -> void:
 	_engine.send_command("go depth %d movetime %d" % [depth, movetime])
 
 func _on_bestmove_received(uci_move: String) -> void:
-	if _current_game == null or _current_game.is_game_over():
+	_searching = false
+	# UCI stop still produces a bestmove. Drain it before starting a new search.
+	if _pending_request:
+		_pending_request = false
+		_send_search_command()
+		return
+	if _current_game == null or _current_game.is_game_over() or get_tree().paused:
 		return
 		
 	var parsed = parse_uci_move(uci_move)

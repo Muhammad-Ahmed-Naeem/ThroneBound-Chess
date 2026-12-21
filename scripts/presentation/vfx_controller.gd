@@ -7,12 +7,50 @@ var _proc_mat: ParticleProcessMaterial
 var _smoke_mesh: QuadMesh
 var _smoke_proc: ParticleProcessMaterial
 
-var _star_texture: Texture2D
+var _magic_proc: ParticleProcessMaterial
+var _flares: Array[QuadMesh] = []
+var _bursts: Array[Burst] = []
+var _next := 0
+var _shake: Tween
+var _pivot_origin: Vector3
+var projectiles: Array[ProjectileController] = []
+
+class Burst:
+	var root := Node3D.new()
+	var light := OmniLight3D.new()
+	var core := MeshInstance3D.new()
+	var sparks := GPUParticles3D.new()
+	var dust := GPUParticles3D.new()
+	var animation: Tween
+
+	func stop() -> void:
+		if animation:
+			animation.kill()
+		root.hide()
+		sparks.emitting = false
+		dust.emitting = false
+
 var _star_mat: StandardMaterial3D
 
 func _ready() -> void:
 	_init_resources()
-	_prewarm_shaders()
+	for type in [ProjectileController.ProjectileType.MAGICAL, ProjectileController.ProjectileType.PHYSICAL_ARROW]:
+		var prototype := ProjectileController.prepare(self, type)
+		projectiles.append(prototype)
+		if type == ProjectileController.ProjectileType.PHYSICAL_ARROW:
+			for i in 2:
+				projectiles.append(ProjectileController.prepare(self, type, prototype))
+	# Room for overlapping dust from two full volleys plus power-up.
+	for i in 8:
+		var burst := Burst.new()
+		_bursts.append(burst)
+		add_child(burst.root)
+		for node in [burst.light, burst.core, burst.sparks, burst.dust]:
+			burst.root.add_child(node)
+		burst.core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_configure(burst.sparks, _spark_mesh, _proc_mat, 36, 0.45)
+		_configure(burst.dust, _smoke_mesh, _smoke_proc, 12, 1.2)
+		burst.stop()
 
 func _load_tex(filename: String) -> Texture2D:
 	var path = "res://assets/vfx/" + filename
@@ -66,7 +104,7 @@ func _init_resources() -> void:
 	var spark_grad = Gradient.new()
 	spark_grad.set_color(0, Color(4.0, 3.5, 2.5, 1.0)) # Super bright core
 	spark_grad.add_point(0.4, Color(2.0, 0.5, 0.0, 1.0)) # Cools down to orange
-	spark_grad.set_color(1, Color(1.0, 0.1, 0.0, 0.0)) # Fades to red transparency
+	spark_grad.set_color(2, Color(1.0, 0.1, 0.0, 0.0)) # Fades to red transparency
 	var spark_tex = GradientTexture1D.new()
 	spark_tex.gradient = spark_grad
 	_proc_mat.color_ramp = spark_tex
@@ -101,217 +139,90 @@ func _init_resources() -> void:
 	smoke_tex.gradient = smoke_grad
 	_smoke_proc.color_ramp = smoke_tex
 
-func _prewarm_shaders() -> void:
-	var sparks = GPUParticles3D.new()
-	sparks.position = Vector3(0, -100, 0)
-	sparks.process_material = _proc_mat
-	sparks.draw_pass_1 = _spark_mesh
-	sparks.emitting = true
-	sparks.one_shot = true
-	add_child(sparks)
-	
-	var smoke = GPUParticles3D.new()
-	smoke.position = Vector3(0, -100, 0)
-	smoke.process_material = _smoke_proc
-	smoke.draw_pass_1 = _smoke_mesh
-	smoke.emitting = true
-	smoke.one_shot = true
-	add_child(smoke)
-	
-	get_tree().create_timer(1.0).timeout.connect(func():
-		if is_instance_valid(sparks): sparks.queue_free()
-		if is_instance_valid(smoke): smoke.queue_free()
-	)
+
+	_magic_proc = _proc_mat.duplicate()
+	_magic_proc.initial_velocity_min = 8
+	_magic_proc.initial_velocity_max = 18
+	var ramp := GradientTexture1D.new()
+	ramp.gradient = Gradient.new()
+	ramp.gradient.colors = PackedColorArray([Color(2,2.5,4), Color(0.2,0.2,1,0)])
+	ramp.gradient.add_point(0.45, Color(0.5,0.5,2.5))
+	_magic_proc.color_ramp = ramp
+	for magical in [false, true]:
+		var quad := QuadMesh.new()
+		quad.size = Vector2(2.1,2.1)
+		var material := _star_mat.duplicate() as StandardMaterial3D
+		material.billboard_keep_scale = true
+		if magical:
+			material.albedo_color = Color(0.4,0.7,1)
+			material.emission = Color(0.2,0.4,1)
+		quad.material = material
+		_flares.append(quad)
+
+func _configure(particles: GPUParticles3D, quad: QuadMesh, process_mat: ParticleProcessMaterial, count: int, duration: float) -> void:
+	particles.emitting = false
+	particles.one_shot = true
+	particles.explosiveness = 0.96
+	particles.amount = count
+	particles.lifetime = duration
+	particles.process_material = process_mat
+	particles.draw_pass_1 = quad
+	particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	particles.visibility_aabb = AABB(Vector3.ONE * -10, Vector3.ONE * 20)
+
+func _flash(pos: Vector3, color: Color, energy: float, duration: float) -> Burst:
+	var burst := _bursts[_next]
+	_next = (_next + 1) % _bursts.size()
+	burst.stop()
+	burst.root.position = pos
+	burst.root.show()
+	burst.core.hide()
+	burst.light.light_color = color
+	burst.light.light_energy = energy
+	burst.light.omni_range = 7
+	burst.animation = create_tween().set_parallel()
+	burst.animation.tween_property(burst.light, "light_energy", 0.0, duration)
+	return burst
+
+func _impact(pos: Vector3, magical: bool, flare: bool) -> void:
+	var color := Color(0.4,0.65,1) if magical else Color(1,0.8,0.45)
+	var burst := _flash(pos, color, 9 if magical else 7, 0.21)
+	burst.sparks.process_material = _magic_proc if magical else _proc_mat
+	burst.sparks.restart()
+	burst.dust.restart()
+	if flare:
+		burst.core.mesh = _flares[int(magical)]
+		burst.core.transparency = 0
+		burst.core.scale = Vector3.ONE
+		burst.core.show()
+		burst.animation.tween_property(burst.core, "scale", Vector3.ONE * 2.4, 0.18)
+		burst.animation.tween_property(burst.core, "transparency", 1.0, 0.2)
+		burst.animation.chain().tween_callback(burst.core.hide)
+	burst.animation.chain().tween_interval(1.35)
+	burst.animation.chain().tween_callback(burst.root.hide)
 
 func play_impact_vfx(pos: Vector3) -> void:
-	# 1. Dynamic Flash
-	var flash = OmniLight3D.new()
-	flash.position = pos
-	flash.light_color = Color(1.0, 0.8, 0.4)
-	flash.light_energy = 8.0
-	flash.omni_range = 15.0
-	add_child(flash)
-	
-	# 2. Core Star Burst
-	var core = MeshInstance3D.new()
-	var core_mesh = QuadMesh.new()
-	core_mesh.size = Vector2(2.5, 2.5)
-	core.mesh = core_mesh
-	var dynamic_star = _star_mat.duplicate()
-	core.material_override = dynamic_star
-	core.position = pos
-	add_child(core)
-	
-	# 3. High-Velocity Sparks
-	var sparks = GPUParticles3D.new()
-	sparks.position = pos
-	sparks.process_material = _proc_mat
-	sparks.draw_pass_1 = _spark_mesh
-	sparks.emitting = true
-	sparks.one_shot = true
-	sparks.explosiveness = 1.0
-	sparks.lifetime = 0.4
-	sparks.amount = 35
-	add_child(sparks)
-	
-	# 4. Lingering Dust/Smoke
-	var smoke = GPUParticles3D.new()
-	smoke.position = pos
-	smoke.process_material = _smoke_proc
-	smoke.draw_pass_1 = _smoke_mesh
-	smoke.emitting = true
-	smoke.one_shot = true
-	smoke.explosiveness = 0.9
-	smoke.lifetime = 1.2
-	smoke.amount = 12
-	add_child(smoke)
-	
-	# Animate core flare and light
-	var t = get_tree().create_tween()
-	t.set_parallel(true)
-	t.tween_property(flash, "light_energy", 0.0, 0.2)
-	t.tween_property(core, "scale", Vector3(3.0, 3.0, 3.0), 0.15).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	t.tween_property(dynamic_star, "albedo_color:a", 0.0, 0.2)
-	
-	get_tree().create_timer(1.5).timeout.connect(func():
-		if is_instance_valid(flash): flash.queue_free()
-		if is_instance_valid(core): core.queue_free()
-		if is_instance_valid(sparks): sparks.queue_free()
-		if is_instance_valid(smoke): smoke.queue_free()
-	)
+	_impact(pos, false, true)
 
-# --- Milestone 12: Signature Combat VFX Variants ---
-
-## Magical (arcane/Bishop) impact burst — blue-purple energy explosion.
 func play_magical_impact_vfx(pos: Vector3) -> void:
-	var flash = OmniLight3D.new()
-	flash.position = pos
-	flash.light_color = Color(0.4, 0.6, 1.0)
-	flash.light_energy = 10.0
-	flash.omni_range = 14.0
-	add_child(flash)
+	_impact(pos, true, true)
 
-	var core = MeshInstance3D.new()
-	var core_mesh = QuadMesh.new()
-	core_mesh.size = Vector2(2.0, 2.0)
-	core.mesh = core_mesh
-	var magic_mat = StandardMaterial3D.new()
-	magic_mat.albedo_color = Color(0.4, 0.7, 1.0, 1.0)
-	magic_mat.emission_enabled = true
-	magic_mat.emission = Color(0.2, 0.4, 1.0)
-	magic_mat.emission_energy_multiplier = 5.0
-	magic_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	magic_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	magic_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	magic_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	core.material_override = magic_mat
-	core.position = pos
-	add_child(core)
-
-	var magic_proc = _proc_mat.duplicate() as ParticleProcessMaterial
-	magic_proc.initial_velocity_min = 8.0
-	magic_proc.initial_velocity_max = 18.0
-	var magic_grad = Gradient.new()
-	magic_grad.set_color(0, Color(2.0, 2.5, 4.0, 1.0))
-	magic_grad.add_point(0.45, Color(0.5, 0.5, 2.5, 1.0))
-	magic_grad.set_color(1, Color(0.2, 0.2, 1.0, 0.0))
-	var magic_tex = GradientTexture1D.new()
-	magic_tex.gradient = magic_grad
-	magic_proc.color_ramp = magic_tex
-
-	var sparks = GPUParticles3D.new()
-	sparks.position = pos
-	sparks.process_material = magic_proc
-	sparks.draw_pass_1 = _spark_mesh
-	sparks.emitting = true
-	sparks.one_shot = true
-	sparks.explosiveness = 1.0
-	sparks.lifetime = 0.5
-	sparks.amount = 28
-	add_child(sparks)
-
-	var smoke = GPUParticles3D.new()
-	smoke.position = pos
-	smoke.process_material = _smoke_proc
-	smoke.draw_pass_1 = _smoke_mesh
-	smoke.emitting = true
-	smoke.one_shot = true
-	smoke.explosiveness = 0.85
-	smoke.lifetime = 1.0
-	smoke.amount = 8
-	add_child(smoke)
-
-	var t = get_tree().create_tween()
-	t.set_parallel(true)
-	t.tween_property(flash, "light_energy", 0.0, 0.25)
-	t.tween_property(core, "scale", Vector3(3.5, 3.5, 3.5), 0.18).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
-	t.tween_property(magic_mat, "albedo_color:a", 0.0, 0.22)
-
-	get_tree().create_timer(1.5).timeout.connect(func():
-		if is_instance_valid(flash): flash.queue_free()
-		if is_instance_valid(core): core.queue_free()
-		if is_instance_valid(sparks): sparks.queue_free()
-		if is_instance_valid(smoke): smoke.queue_free()
-	)
-
-
-## Physical (arrow/siege/Rook) impact — strong sparks, dust, no magical glow.
 func play_physical_impact_vfx(pos: Vector3) -> void:
-	var flash = OmniLight3D.new()
-	flash.position = pos
-	flash.light_color = Color(1.0, 0.9, 0.7)
-	flash.light_energy = 7.0
-	flash.omni_range = 12.0
-	add_child(flash)
+	_impact(pos, false, false)
 
-	var sparks = GPUParticles3D.new()
-	sparks.position = pos
-	sparks.process_material = _proc_mat
-	sparks.draw_pass_1 = _spark_mesh
-	sparks.emitting = true
-	sparks.one_shot = true
-	sparks.explosiveness = 1.0
-	sparks.lifetime = 0.35
-	sparks.amount = 40
-	add_child(sparks)
-
-	var smoke = GPUParticles3D.new()
-	smoke.position = pos
-	smoke.process_material = _smoke_proc
-	smoke.draw_pass_1 = _smoke_mesh
-	smoke.emitting = true
-	smoke.one_shot = true
-	smoke.explosiveness = 0.95
-	smoke.lifetime = 1.4
-	smoke.amount = 16
-	add_child(smoke)
-
-	var t = get_tree().create_tween()
-	t.tween_property(flash, "light_energy", 0.0, 0.18)
-
-	get_tree().create_timer(1.8).timeout.connect(func():
-		if is_instance_valid(flash): flash.queue_free()
-		if is_instance_valid(sparks): sparks.queue_free()
-		if is_instance_valid(smoke): smoke.queue_free()
-	)
-
-
-## Quick power-up flash used by Bishop (cast origin) and Rook (tower activation).
 func play_power_up_flash(pos: Vector3) -> void:
-	var flash = OmniLight3D.new()
-	flash.position = pos
-	flash.light_color = Color(0.6, 0.8, 1.0)
-	flash.light_energy = 5.0
-	flash.omni_range = 10.0
-	add_child(flash)
+	var burst := _flash(pos, Color(0.6,0.8,1), 5, 0.3)
+	burst.animation.chain().tween_callback(burst.root.hide)
 
-	var t = get_tree().create_tween()
-	t.tween_property(flash, "light_energy", 0.0, 0.30).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-
-	get_tree().create_timer(0.5).timeout.connect(func():
-		if is_instance_valid(flash): flash.queue_free()
-	)
-
+func cancel_effects() -> void:
+	for shot in projectiles:
+		shot.cancel()
+	for burst in _bursts:
+		burst.stop()
+	if _shake:
+		_shake.kill()
+	if is_instance_valid(_camera_pivot_ref):
+		_camera_pivot_ref.position = _pivot_origin
 
 ## Subtle camera shake — drives the scene camera pivot if available.
 ## strength: 0.0–1.0; max physical displacement is intentionally tiny (chess readability preserved).
@@ -319,17 +230,20 @@ var _camera_pivot_ref: Node3D = null
 
 func set_camera_pivot(pivot: Node3D) -> void:
 	_camera_pivot_ref = pivot
+	_pivot_origin = pivot.position
 
 func play_camera_shake(strength: float) -> void:
 	if not is_instance_valid(_camera_pivot_ref):
 		return
 	var max_offset := clampf(strength * 0.06, 0.0, 0.12)
-	var origin := _camera_pivot_ref.position
+	var origin := _pivot_origin
 	var rand_x := randf_range(-max_offset, max_offset)
 	var rand_z := randf_range(-max_offset, max_offset)
-	var t = get_tree().create_tween()
-	t.tween_property(_camera_pivot_ref, "position",
+	if _shake:
+		_shake.kill()
+	_shake = create_tween()
+	_shake.tween_property(_camera_pivot_ref, "position",
 		origin + Vector3(rand_x, 0.0, rand_z), 0.04
 	).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
-	t.tween_property(_camera_pivot_ref, "position", origin, 0.14
+	_shake.tween_property(_camera_pivot_ref, "position", origin, 0.14
 	).set_trans(Tween.TRANS_SPRING).set_ease(Tween.EASE_OUT)

@@ -25,23 +25,29 @@ func _execute_impl(ctx: CaptureContext) -> void:
 	# 1. Face target
 	_face_target(attacker, ctx.defender_world)
 
-	var t := attacker.get_tree().create_tween()
+	var t := attacker.create_tween()
 
 	# 2. Rear-up: rise + lean back (communicates gathering momentum)
-	t.set_parallel(true)
+	t.set_parallel(true).chain()
 	t.tween_property(attacker, "position:y", 0.65, _profile.anticipation_duration
 	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	if is_instance_valid(mesh):
 		t.tween_property(mesh, "rotation:x", -0.30, _profile.anticipation_duration
 		).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
-	t.chain()
+	t.set_parallel(false)
 
 	# 3. Charge: arc trajectory. We use tween_method to do a smooth arc while rotating
 	#    to face the direction of travel each step.
-	var origin := attacker.position
+	var origin := attacker.position + Vector3.UP * 0.65
 	var target := ctx.defender_world
 	var arc_h := 1.2  # Knight jumps high during the charge arc
+
+	# Audio: horse charge during movement
+	t.tween_callback(func():
+		if ctx.audio != null and ctx.audio.has_method("play_horse_charge"):
+			ctx.audio.play_horse_charge(origin)
+	)
 
 	t.tween_method(func(p: float):
 		if not is_instance_valid(attacker):
@@ -54,20 +60,11 @@ func _execute_impl(ctx: CaptureContext) -> void:
 
 		# Rotate mesh to face travel direction during charge
 		if is_instance_valid(mesh):
-			var travel_dir := (target - origin)
-			travel_dir.y = 0.0
-			if travel_dir.length_squared() > 0.001:
-				mesh.rotation.y = atan2(travel_dir.x, travel_dir.z)
+			attacker.face_direction(target - origin)
 			# Lean forward as speed increases, pull back as landing
 			var lean := -0.30 * (1.0 - p) + 0.20 * p  # from lean-back to lean-forward
 			mesh.rotation.x = lean
 	, 0.0, 1.0, _profile.approach_duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-
-	# Audio: horse charge during movement
-	t.tween_callback(func():
-		if ctx.audio != null and ctx.audio.has_method("play_horse_charge"):
-			ctx.audio.play_horse_charge(ctx.defender_world)
-	)
 
 	# 4. Impact
 	t.tween_callback(func():

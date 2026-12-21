@@ -30,14 +30,14 @@ func _execute_impl(ctx: CaptureContext) -> void:
 	# Pre-calculate approach position (just before defender)
 	var approach_stop := ctx.defender_world - ctx.attack_dir * 0.75
 
-	var t := attacker.get_tree().create_tween()
+	var t := attacker.create_tween()
 
 	# 2. Fast elegant approach
 	t.tween_property(attacker, "position", approach_stop, _profile.approach_duration
 	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 
 	# 3. Anticipation: subtle diagonal body lean ("coiling before the strike")
-	t.set_parallel(true)
+	t.set_parallel(true).chain()
 	if is_instance_valid(mesh):
 		t.tween_property(mesh, "rotation:x", -0.14, _profile.anticipation_duration
 		).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
@@ -45,10 +45,10 @@ func _execute_impl(ctx: CaptureContext) -> void:
 		t.tween_property(mesh, "rotation:z", -0.12, _profile.anticipation_duration
 		).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
-	t.chain()
+	t.set_parallel(false)
 
 	# 4. Slash + lunge — simultaneous fast movement + sweep rotation
-	t.set_parallel(true)
+	t.set_parallel(true).chain()
 	t.tween_property(attacker, "position", ctx.defender_world, _profile.attack_duration
 	).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
 	if is_instance_valid(mesh):
@@ -58,7 +58,7 @@ func _execute_impl(ctx: CaptureContext) -> void:
 		t.tween_property(mesh, "rotation:x", 0.10, _profile.attack_duration
 		).set_trans(Tween.TRANS_EXPO)
 
-	t.chain()
+	t.set_parallel(false)
 
 	# 5. Impact
 	t.tween_callback(func():
@@ -88,14 +88,14 @@ func _execute_impl(ctx: CaptureContext) -> void:
 	t.tween_interval(_profile.impact_hold)
 
 	# 7. Elegant settle — brief backstep to target center, rotation reset
-	t.set_parallel(true)
+	t.set_parallel(true).chain()
 	t.tween_property(attacker, "position", ctx.target_world, _profile.settle_duration
 	).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	if is_instance_valid(mesh):
 		t.tween_property(mesh, "rotation:x", 0.0, _profile.settle_duration).set_trans(Tween.TRANS_SINE)
 		t.tween_property(mesh, "rotation:z", 0.0, _profile.settle_duration).set_trans(Tween.TRANS_SINE)
 
-	t.chain()
+	t.set_parallel(false)
 
 	# 8. Complete
 	t.tween_callback(func():

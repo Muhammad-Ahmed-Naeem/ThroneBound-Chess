@@ -28,12 +28,10 @@ func _execute_impl(ctx: CaptureContext) -> void:
 	# Pre-calculate approach stop point (just before defender)
 	var approach_stop := ctx.defender_world - ctx.attack_dir * 0.9
 
-	var t := attacker.get_tree().create_tween()
+	var t := attacker.create_tween()
 
 	# 2. Backward lean: slight rotation backward on X axis (communicates "drawing the spear back")
 	if is_instance_valid(mesh):
-		var lean_rotation := mesh.rotation
-		lean_rotation.x = -0.22  # lean back
 		t.tween_property(mesh, "rotation:x", -0.22, _profile.anticipation_duration
 		).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
@@ -42,14 +40,14 @@ func _execute_impl(ctx: CaptureContext) -> void:
 	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 
 	# 4. Thrust: forward snap to contact + return lean forward
-	t.set_parallel(true)
+	t.set_parallel(true).chain()
 	t.tween_property(attacker, "position", ctx.defender_world, _profile.attack_duration
 	).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
 	if is_instance_valid(mesh):
 		t.tween_property(mesh, "rotation:x", 0.18, _profile.attack_duration  # lean forward during thrust
 		).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
 
-	t.chain()
+	t.set_parallel(false)
 
 	# 5. Impact
 	t.tween_callback(func():
@@ -77,14 +75,14 @@ func _execute_impl(ctx: CaptureContext) -> void:
 	t.tween_interval(_profile.impact_hold)
 
 	# 7. Settle: glide to proper target position, reset lean
-	t.set_parallel(true)
+	t.set_parallel(true).chain()
 	t.tween_property(attacker, "position", ctx.target_world, _profile.settle_duration
 	).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	if is_instance_valid(mesh):
 		t.tween_property(mesh, "rotation:x", 0.0, _profile.settle_duration
 		).set_trans(Tween.TRANS_SINE)
 
-	t.chain()
+	t.set_parallel(false)
 
 	# 8. Complete
 	t.tween_callback(func():

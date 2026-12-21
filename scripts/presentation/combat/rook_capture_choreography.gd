@@ -26,10 +26,10 @@ func _execute_impl(ctx: CaptureContext) -> void:
 	# 1. Face target
 	_face_target(attacker, ctx.defender_world)
 
-	var t := attacker.get_tree().create_tween()
+	var t := attacker.create_tween()
 
 	# 2. Power-up activation: subtle scale pulse (tower "charges")
-	t.set_parallel(true)
+	t.set_parallel(true).chain()
 	if is_instance_valid(mesh):
 		var orig_scale := mesh.scale
 		t.tween_property(mesh, "scale", orig_scale * 1.05, _profile.anticipation_duration * 0.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
@@ -41,7 +41,7 @@ func _execute_impl(ctx: CaptureContext) -> void:
 			ctx.vfx.play_power_up_flash(attacker.global_position + Vector3(0, 1.5, 0))
 	)
 
-	t.chain()
+	t.set_parallel(false)
 
 	# 3. Short hold before firing
 	t.tween_interval(_profile.attack_duration)
@@ -79,7 +79,7 @@ func _launch_arrow(ctx: CaptureContext) -> void:
 		var is_first = (i == 0)
 		var impact_callback = func(): _on_projectile_impact(ctx, is_first, target_pos)
 
-		var t = attacker.get_tree().create_tween()
+		var t = attacker.create_tween()
 		t.tween_interval(delays[i])
 		t.tween_callback(func():
 			ProjectileController.launch(
@@ -124,7 +124,7 @@ func _on_projectile_impact(ctx: CaptureContext, is_main: bool, hit_pos: Vector3)
 			_finish(ctx)
 			return
 
-		var t := attacker.get_tree().create_tween()
+		var t := attacker.create_tween()
 		t.tween_interval(_profile.impact_hold)
 		t.tween_callback(func(): _advance_to_destination(ctx))
 
@@ -138,7 +138,7 @@ func _advance_to_destination(ctx: CaptureContext) -> void:
 	# Rook deliberately advances to the captured square
 	_face_target(attacker, ctx.target_world)
 
-	var t := attacker.get_tree().create_tween()
+	var t := attacker.create_tween()
 	t.tween_property(attacker, "position", ctx.target_world, _profile.post_fire_move_duration
 	).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 

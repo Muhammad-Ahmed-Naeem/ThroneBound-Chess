@@ -23,27 +23,28 @@ var _profile: CaptureProfile = CaptureProfile.bishop()
 func _execute_impl(ctx: CaptureContext) -> void:
 	var attacker := ctx.attacker
 	var mesh := attacker.get_mesh_instance()
+	var rest_scale := mesh.scale
 
 	# 1. Face target
 	_face_target(attacker, ctx.defender_world)
 
-	var t := attacker.get_tree().create_tween()
+	var t := attacker.create_tween()
 
 	# 2. Casting anticipation: gentle upward bob + scale pulse (communicates "gathering energy")
-	t.set_parallel(true)
+	t.set_parallel(true).chain()
 	t.tween_property(attacker, "position:y", 0.55, _profile.anticipation_duration * 0.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	if is_instance_valid(mesh):
-		t.tween_property(mesh, "scale", mesh.scale * 1.08, _profile.anticipation_duration * 0.5).set_trans(Tween.TRANS_SINE)
+		t.tween_property(mesh, "scale", rest_scale * 1.08, _profile.anticipation_duration * 0.5).set_trans(Tween.TRANS_SINE)
 
-	t.chain()
+	t.set_parallel(false)
 
 	# Return bob down
-	t.set_parallel(true)
+	t.set_parallel(true).chain()
 	t.tween_property(attacker, "position:y", 0.0, _profile.anticipation_duration * 0.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 	if is_instance_valid(mesh):
-		t.tween_property(mesh, "scale", mesh.scale, _profile.anticipation_duration * 0.4).set_trans(Tween.TRANS_SINE)
+		t.tween_property(mesh, "scale", rest_scale, _profile.anticipation_duration * 0.4).set_trans(Tween.TRANS_SINE)
 
-	t.chain()
+	t.set_parallel(false)
 
 	# 3. Cast hold — brief pause before the spell fires
 	t.tween_interval(_profile.attack_duration)
@@ -115,7 +116,7 @@ func _on_projectile_impact(ctx: CaptureContext) -> void:
 		_finish(ctx)
 		return
 
-	var t := attacker.get_tree().create_tween()
+	var t := attacker.create_tween()
 	t.tween_interval(_profile.impact_hold)
 	t.tween_callback(func(): _move_to_destination(ctx))
 
@@ -129,7 +130,7 @@ func _move_to_destination(ctx: CaptureContext) -> void:
 	# Face destination direction
 	_face_target(attacker, ctx.target_world)
 
-	var t := attacker.get_tree().create_tween()
+	var t := attacker.create_tween()
 	t.tween_property(attacker, "position", ctx.target_world, _profile.post_fire_move_duration
 	).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 

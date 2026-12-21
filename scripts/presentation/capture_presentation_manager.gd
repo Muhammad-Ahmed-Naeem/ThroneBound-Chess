@@ -18,6 +18,12 @@ extends Node
 signal capture_presentation_finished
 
 var _is_busy: bool = false
+var _remaining := 0
+
+# BoardView removes the old piece nodes and their bound tweens on restart.
+func cancel_sequence() -> void:
+	_remaining = 0
+	_is_busy = false
 
 # Lazy-instantiated choreography objects (one per piece type, reused across captures)
 var _choreographies: Dictionary = {}
@@ -65,6 +71,8 @@ func play_capture_sequence(
 		return
 
 	_is_busy = true
+	_remaining = 2
+	defender.capture_completed.connect(_on_sequence_complete, CONNECT_ONE_SHOT)
 
 	# --- CRITICAL: Snapshot attacker type BEFORE any promotion can mutate it ---
 	# After ChessGame.try_move(), a promoting pawn's moving_piece.type may already be QUEEN.
@@ -116,6 +124,9 @@ func _get_choreography(piece_type: ChessTypes.PieceType) -> CaptureChoreographyB
 
 
 func _on_sequence_complete() -> void:
+	_remaining -= 1
+	if _remaining != 0:
+		return
 	_is_busy = false
 	capture_presentation_finished.emit()
 
