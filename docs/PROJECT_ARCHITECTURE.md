@@ -209,8 +209,9 @@ The Windows development build uses Godot 4.8 dev7 and Forward+. The project targ
 
 ### Coordinates and materials
 
-- The board uses one mesh with 64 quads at Y = 0. Each center is (2 × file, 0, 2 × rank). The playable bounds are −1 through 15 on both axes. Each quad samples an inset region of the original 2048 px board atlas. The frame and brass reveal are separate geometry below the plane.
-- The camera is orthographic. Looking toward +Z projects +X left, so `board_view.gdshader` reflects the 3D image before the HUD. `pick_square()` reverses that reflection before intersecting Y = 0. Coordinate text uses the same projected centers. Local play locks input through the camera turn. VS AI keeps the human side near.
+- `PieceController` extracts the original `board_low` mesh and twelve piece meshes from `assets/models/pieces/scene.gltf` in one pass, then frees the temporary scene. The board, complete raised frame and pieces retain their imported materials and texture maps.
+- `BoardView` identifies the four vertices of the recessed playing bed by its lower-left UV island. It scales that bed to 16 × 16 and centers it at (7, 0, 7). The bed spans −1 through 15 on X and Z. Each logical center is (2 × file, 0, 2 × rank). Individual seams retain the source artwork's texel variation. The plinth meets the transformed bottom of the board.
+- The perspective camera pulls back during each local turn. Looking toward +Z projects +X left, so `board_view.gdshader` reflects the 3D image before the HUD. `pick_square()` reverses that reflection before intersecting Y = 0. Coordinate text follows the raised frame. VS AI keeps the human side near. Hold the right mouse button and drag to inspect the pieces at a different pitch and yaw. Release to ease back into the playing view.
 - All six models share a scale of 1.26 / 26.506 at square size 2. The measured base width and height in world units are below. The raw knight faces +Z, so White rests at zero yaw and Black at π. Each mesh uses its rotated bottom-center offset.
 
 | Piece | Maximum base span | Height |
@@ -223,7 +224,7 @@ The Windows development build uses Godot 4.8 dev7 and Forward+. The project targ
 | King | 1.24 | 2.75 |
 
 - Depth-tested unshaded markers share a plane. The last move sits at 0.01 and legal moves and selection at 0.015. Each tray spans two files of eight slots with spacing 2. Its top is at Y = 0. Captures fill the inner file first.
-- `EnvironmentManager` owns the only environment, a shadowed directional key, unshadowed fill and local lights, non-volumetric fog and glow. Eight reusable bursts share spark, dust and flare resources. The VFX controller submits particle and projectile materials under the table during startup.
+- `EnvironmentManager` owns the only environment, a shadowed directional key, unshadowed fill and local lights, non-volumetric fog and glow. The room includes a mahogany plinth, velvet-lined trays, turned brass candle stands and a stone hall. Eight reusable bursts share spark, dust and flare resources. The VFX controller submits particle and projectile materials under the table during startup.
 
 ### Match and menu state
 
@@ -243,7 +244,7 @@ Use `run_tests.bat` for the eleven headless scripts. Override `GODOT` with the a
 | `res://tests/integration/flow_checks.tscn -- --test-settings` | Menu navigation, display modes, special moves, results, pause and AI resume |
 | `res://tests/integration/flow_checks.tscn -- --test-settings --reload` | Relaunch and verify the isolated preferences saved by the preceding run |
 
-The combat scene also checks that no active tweens or orphan nodes remain after exiting during an arrow volley. It accepts `--profile` after the argument separator to disable VSync and raise its temporary cap to 120 FPS. Check the console for errors and the final completion message. The flow tests use `.godot/test-settings.cfg` and require Stockfish.
+The board checks verify the imported mesh, four recessed corners, original materials, projection and tray framing through the orbit. The combat scene also checks that no active tweens or orphan nodes remain after exiting during an arrow volley. It accepts `--profile` after the argument separator to disable VSync and raise its temporary cap to 120 FPS. Check the console for errors and the final completion message. The flow tests use `.godot/test-settings.cfg` and require Stockfish.
 
 ### Open chess-core issue
 

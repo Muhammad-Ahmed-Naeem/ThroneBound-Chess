@@ -115,8 +115,8 @@ func _draw() -> void:
 	for i in 8:
 		# Draw upright text after the board reflection, on the near and left rails.
 		var rail := 15.58 if _black_view else -1.58
-		var file := camera.unproject_position(Vector3(i * 2, 0, rail))
-		var rank := camera.unproject_position(Vector3(rail, 0, i * 2))
+		var file := camera.unproject_position(Vector3(i * 2, 0.19, rail))
+		var rank := camera.unproject_position(Vector3(rail, 0.19, i * 2))
 		draw_string(font, Vector2(size.x - file.x - 14, file.y + 5), char(97+i), HORIZONTAL_ALIGNMENT_CENTER, 28, 16, ink)
 		draw_string(font, Vector2(size.x - rank.x - 14, rank.y + 5), str(i+1), HORIZONTAL_ALIGNMENT_CENTER, 28, 16, ink)
 

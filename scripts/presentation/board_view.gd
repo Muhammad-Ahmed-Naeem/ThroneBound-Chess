@@ -23,6 +23,10 @@ var _vfx_controller: VFXController
 var _audio_controller: AudioController
 var _camera_pivot: Node3D
 var _turn_tween: Tween
+var _inspecting := false
+var _view_offset := Vector2.ZERO
+var _return_view: Tween
+var _view_yaw := 0.0
 var _ai_delay: Tween
 
 const StockfishAdapterClass = preload("res://scripts/ai/stockfish_adapter.gd")
@@ -67,12 +71,11 @@ func _ready() -> void:
 		remove_child(camera)
 		_camera_pivot.add_child(camera)
 		
-		camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-		camera.position = Vector3(0, 26, -16)
-		camera.far = 68
+		camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+		camera.far = 76
 		get_viewport().size_changed.connect(_fit_camera)
 		_fit_camera()
-		camera.look_at(_camera_pivot.global_position, Vector3.UP)
+
 		
 		# Milestone 12: register pivot with VFXController for combat camera shake
 		if _vfx_controller and _vfx_controller.has_method("set_camera_pivot"):
@@ -93,6 +96,7 @@ func _ready() -> void:
 	_vfx_controller.warm_up()
 
 func start_match() -> void:
+	_reset_inspection()
 	_stop_ai()
 	if _turn_tween:
 		_turn_tween.kill()
@@ -140,6 +144,7 @@ func _is_ai_turn() -> bool:
 
 func _pause() -> void:
 	if not _is_waiting_for_promotion and not _game.is_game_over() and not get_tree().paused:
+		_reset_inspection()
 		pause_menu.open()
 
 func _stop_ai() -> void:
@@ -163,30 +168,26 @@ func _check_ai_turn() -> void:
 	).set_delay(0.35)
 
 func _generate_board() -> void:
-	# Board_baseColor is a 2048px atlas. Its checker region has uneven
-	# boundaries. Inset each UV island to keep adjacent colors out of mipmaps.
-	const U := [5, 113, 225, 332, 442, 551, 662, 770, 878]
-	const V := [1030, 1140, 1251, 1359, 1470, 1578, 1688, 1796, 1904]
-	var surface := SurfaceTool.new()
-	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for rank in 8:
-		for file in 8:
-			var center := chess_to_world(Vector2i(file, rank))
-			var row := 7 - rank # dark a1
-			for corner in [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.ZERO, Vector2.ONE, Vector2.DOWN]:
-				var uv := Vector2(U[file] + 6 if corner.x == 0 else U[file+1] - 6,
-						V[row] + 6 if corner.y == 0 else V[row+1] - 6)
-				surface.set_uv(uv / 2048.0)
-				surface.set_normal(Vector3.UP)
-				surface.add_vertex(center + Vector3(corner.x - 0.5, 0, corner.y - 0.5) * SQUARE_SIZE)
-	var finish := ShaderMaterial.new()
-	finish.shader = preload("res://assets/inlay.gdshader")
-	finish.set_shader_parameter("wood", preload("res://assets/models/pieces/textures/Board_baseColor.png"))
+	# The inset playing bed is a single quad below the raised outer lip.
+	# Its four vertices have their own UV island on the original glTF board.
 	var board := MeshInstance3D.new()
 	board.name = "PlayingSurface"
-	board.mesh = surface.commit()
-	board.material_override = finish
+	board.mesh = PieceController.get_board_mesh()
+	var arrays := board.mesh.surface_get_arrays(0)
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var bed := AABB()
+	var count := 0
+	for i in vertices.size():
+		if uvs[i].x < 0.431 and uvs[i].y > 0.5:
+			bed = AABB(vertices[i], Vector3.ZERO) if count == 0 else bed.expand(vertices[i])
+			count += 1
+	assert(count == 4 and bed.size.y < 0.001)
+	var span := 8 * SQUARE_SIZE
+	board.scale = Vector3(span / bed.size.x, span / bed.size.x, span / bed.size.z)
+	board.position = EnvironmentManager.CENTER - bed.get_center() * board.scale
 	add_child(board)
+	_env_manager.build_table((board.transform * board.mesh.get_aabb()).position.y)
 
 func _generate_pieces() -> void:
 	var all = _game.get_board().get_all_pieces()
@@ -259,6 +260,38 @@ func _on_piece_animation_done() -> void:
 			_update_camera_for_turn(_game.get_current_turn())
 			_check_ai_turn()
 
+# Track release even over a UI control. A drag only changes the camera,
+# so it cannot select or move a piece while inspecting the table.
+func _input(event: InputEvent) -> void:
+	if not _inspecting:
+		return
+	if event is InputEventMouseMotion:
+		var delta := (event as InputEventMouseMotion).relative
+		_set_inspection((_view_offset + delta * 0.004).clamp(Vector2(-0.72,-0.48), Vector2(0.72,0.31)))
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and not event.pressed:
+		_inspecting = false
+		_return_view = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		_return_view.tween_method(_set_inspection, _view_offset, Vector2.ZERO, 0.3)
+	else:
+		return
+	get_viewport().set_input_as_handled()
+
+func _set_inspection(offset: Vector2) -> void:
+	_view_offset = offset
+	_fit_camera()
+	if game_hud:
+		game_hud.queue_redraw()
+
+func _reset_inspection() -> void:
+	if _return_view:
+		_return_view.kill()
+	_inspecting = false
+	_set_inspection(Vector2.ZERO)
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT and is_node_ready():
+		_reset_inspection()
+
 func _unhandled_input(event: InputEvent) -> void:
 	if _is_waiting_for_promotion: return
 	if event.is_action_pressed("ui_cancel") and pause_menu:
@@ -267,7 +300,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 		
 	if _is_animating or get_tree().paused or _game.is_game_over(): return
-	if _is_ai_turn(): return
+	if _is_ai_turn() or _inspecting: return
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
+		if _return_view:
+			_return_view.kill()
+		_inspecting = true
+		return
+	if _return_view and _return_view.is_running():
+		return
 	
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
 		_handle_square_click(pick_square(event.position))
@@ -347,12 +387,17 @@ const GameConfigClass = preload("res://scripts/ui/game_configuration.gd")
 func _fit_camera() -> void:
 	var screen := get_viewport().get_visible_rect().size
 	var camera := _camera_pivot.get_child(0) as Camera3D
-	# Pull back during an orbit so the long edges of both trays stay in frame.
-	var orbit := absf(sin(_camera_pivot.rotation.y))
-	camera.size = maxf(21.0 + 12.5 * orbit, 29.0 * screen.y / maxf(screen.x, 1))
+	_camera_pivot.rotation.y = _view_yaw + _view_offset.x
+	camera.position = Vector3(0, 17.5, -14).rotated(Vector3.RIGHT, _view_offset.y)
+	camera.basis = Basis.looking_at(Vector3(0, 0, -1.65) - camera.position, Vector3.UP)
+	var orbit := absf(sin(_view_yaw))
+	# Pull back along the optical axis during a turn so the near tray
+	# stays inside the perspective frustum as its outer corner swings past.
+	camera.position += camera.basis.z * 14.0 * orbit
+	camera.fov = rad_to_deg(2 * atan(maxf(0.493, 0.85 * screen.y / screen.x))) + 4 * orbit
 
 func _rotate_view(angle: float) -> void:
-	_camera_pivot.rotation.y = angle
+	_view_yaw = angle
 	_fit_camera()
 
 func _update_camera_for_turn(turn: int, instant: bool = false) -> void:
@@ -372,7 +417,7 @@ func _update_camera_for_turn(turn: int, instant: bool = false) -> void:
 	if game_hud:
 		game_hud.set_perspective(black, true)
 	_turn_tween = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	_turn_tween.tween_method(_rotate_view, _camera_pivot.rotation.y, target, 0.72)
+	_turn_tween.tween_method(_rotate_view, _view_yaw, target, 0.72)
 	_turn_tween.tween_callback(func():
 		_is_animating = false
 		if game_hud:

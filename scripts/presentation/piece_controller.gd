@@ -100,7 +100,12 @@ func animate_capture(target_pos: Vector3) -> Tween:
 	
 	return t
 
-static var _ebony_finish: StandardMaterial3D
+static var _board_mesh: Mesh
+
+static func get_board_mesh() -> Mesh:
+	_load_meshes()
+	return _board_mesh
+
 static var _mesh_cache_white: Dictionary = {}
 static var _mesh_cache_black: Dictionary = {}
 
@@ -124,14 +129,7 @@ static func _load_meshes() -> void:
 		
 		if w_node: _mesh_cache_white[type] = _get_mesh(w_node)
 		if b_node: _mesh_cache_black[type] = _get_mesh(b_node)
-	# Gentle cool fill keeps the ebony silhouettes legible on dark squares.
-	var ebony: Mesh = _mesh_cache_black[ChessTypes.PieceType.PAWN]
-	_ebony_finish = ebony.surface_get_material(0).duplicate() as StandardMaterial3D
-	_ebony_finish.emission_enabled = true
-	_ebony_finish.emission = Color("24212b")
-	_ebony_finish.rim_enabled = true
-	_ebony_finish.rim = 0.48
-	_ebony_finish.rim_tint = 0.18
+	_board_mesh = _get_mesh(_find_child_recursive(scene, "board_low"))
 	scene.free()
 
 static func _find_child_recursive(node: Node, prefix: String) -> Node:
@@ -155,7 +153,6 @@ func _update_mesh(_square_size: float) -> void:
 	var cache = _mesh_cache_white if is_white else _mesh_cache_black
 	
 	_mesh_instance.mesh = cache[logical_piece.type]
-	_mesh_instance.material_override = null if is_white else _ebony_finish
 	var bounds := _mesh_instance.mesh.get_aabb()
 	# Preserve the sculptor's relative dimensions (including the smaller pawn).
 	# The widest base is the rook, 26.506 model units across.

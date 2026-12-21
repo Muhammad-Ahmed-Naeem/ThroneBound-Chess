@@ -15,17 +15,34 @@ func _ready() -> void:
 
 func _check_grid() -> void:
 	var camera := get_viewport().get_camera_3d()
-	var vertices: PackedVector3Array = board.get_node("PlayingSurface").mesh.get_faces()
-	assert(vertices.size() == 384)
+	assert(camera.projection == Camera3D.PROJECTION_PERSPECTIVE)
+	var model := board.get_node("PlayingSurface") as MeshInstance3D
+	assert(model.mesh == PieceController.get_board_mesh())
+	assert(model.material_override == null)
+	var faces := model.mesh.get_faces()
+	var corners: Array[Vector3] = []
+	for vertex in faces:
+		var point := model.transform * vertex
+		if absf(point.y) < 0.0001:
+			corners.append(point)
+	for x in [-1,15]:
+		for z in [-1,15]:
+			var expected := Vector3(x, 0, z)
+			assert(corners.any(func(point): return point.distance_to(expected) < 0.0001))
+	assert((model.transform * model.mesh.get_aabb()).end.y > 0.18)
+	for step in 37:
+		board._rotate_view(PI * step / 36.0)
+		for side in [-1,1]:
+			for end in [-1,1]:
+				var corner := EnvironmentManager.CENTER + Vector3(13.65 * side, 0, 8.3 * end)
+				assert(get_viewport().get_visible_rect().has_point(camera.unproject_position(corner)), "Tray edge cropped at step %d" % step)
 	for angle in [0.0, PI / 4, PI]:
-		board._camera_pivot.rotation.y = angle
+		board._rotate_view(angle)
 		for rank in 8:
 			for file in 8:
 				var square := Vector2i(file, rank)
 				var center := board.chess_to_world(square)
-				var first := (rank * 8 + file) * 6
-				assert(vertices[first].is_equal_approx(center - Vector3(1,0,1)))
-				assert(vertices[first+2].is_equal_approx(center + Vector3(1,0,1)))
+				assert(center == Vector3(file * 2, 0, rank * 2))
 				for offset in [Vector3.ZERO, Vector3(0.999,0,0.999), Vector3(-0.999,0,-0.999)]:
 					var pixel := camera.unproject_position(center + offset)
 					pixel.x = get_viewport().get_visible_rect().size.x - pixel.x
@@ -40,13 +57,14 @@ func _check_grid() -> void:
 				assert(board._visualizer._legal[0].material_override == board._visualizer._ring)
 				assert(board._visualizer._last.position.is_equal_approx(center + Vector3.UP * 0.01))
 				assert(board._visualizer._legal[0].position.is_equal_approx(center + Vector3.UP * 0.015))
-	board._camera_pivot.rotation.y = 0
+	board._rotate_view(0)
 	board._visualizer.clear_visuals()
 	board._visualizer.clear_last_move()
 
 func _check_pieces() -> void:
 	for piece: PieceController in board._pieces.values():
 		var model := piece.get_mesh_instance()
+		assert(model.material_override == null)
 		var bounds := model.transform * model.mesh.get_aabb()
 		var foot := bounds.get_center()
 		foot.y = bounds.position.y
