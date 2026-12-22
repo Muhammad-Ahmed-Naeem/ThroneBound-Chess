@@ -1,154 +1,226 @@
 extends RefCounted
 
-# Batch the small metalwork and stone details by finish. Each finished mesh
-# is built once and shared between all four sides of the room.
-var _surfaces := {}
-var _stone := _finish("43404b", 0.0, 0.86)
-var _granite := _finish("23222d", 0.05, 0.72)
-var _brass := _finish("b48a50", 0.56, 0.32)
-var _steel := _finish("566275", 0.66, 0.43)
-var _edge := _finish("97a7c0", 0.58, 0.39)
-var _iron := _finish("30323c", 0.53, 0.42)
-var _dark := _finish("0b090e", 0.05, 0.85)
-var _cloak := _finish("531628", 0.0, 0.88)
+# The GLBs share geometry and materials across all bays. Keep the gameplay
+# lights on layer 1 and light the room (layer 2) independently.
+const HALL := 2
+const TORCH_POWER := 21.0
+const ROOT := "res://assets/environments/keep/"
+const MASONRY := preload("res://assets/shaders/hall.gdshader")
+const HERALDRY := preload("res://assets/shaders/heraldry.gdshader")
+const FLOOR_Y := -16.5
+var _finishes := {}
+var _scenes := {}
+var _sources: Array[OmniLight3D] = []
+var _flame: Mesh
+var _torch: ShaderMaterial
+var _time := 0.0
 
-func _finish(tint: String, metal: float, rough: float) -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(tint)
-	material.metallic = metal
-	material.roughness = rough
-	return material
+func _init(flame: Mesh) -> void:
+	_flame = flame
+	_torch = flame.surface_get_material(0).duplicate()
+	_torch.set_shader_parameter("flame_tint", Vector3(.62,.25,.071))
+	var wick := flame.surface_get_material(0) as ShaderMaterial
+	wick.set_shader_parameter("flame_tint", Vector3(2.32,1.34,.64))
+	_finishes = {
+		"Ashlar": _scan("medieval_blocks_03", 24.0, Vector3(.39,.39,.405)),
+		"Carving": _scan("medieval_blocks_03", 39.0, Vector3(.53,.51,.48), .37),
+		"Wall": _scan("medieval_blocks_03", 19.0, Vector3(.38,.395,.42)),
+		"Paving": _scan("stone_floor", 18.5, Vector3(.36,.37,.39)),
+		"Recess": _scan("medieval_blocks_03", 14.0, Vector3(.105,.1,.11)),
+		"Oak": _scan("wood_table_large", 14.0, Vector3(.255,.239,.225),.46),
+		"Bronze": _metal("886035", .73, .44),
+		"Iron": _metal("3b3732", .78, .59),
+		"Braid": _metal("947049", .54, .43),
+		"Damask": _cloth(false, true),
+		"Mantle": _cloth(false, false),
+		"Shield": _cloth(true, true),
+		"Glass": ShaderMaterial.new(),
+	}
+	_finishes.Paving.set_shader_parameter("flagstones", true)
+	_finishes.Glass.shader = preload("res://assets/shaders/lancet.gdshader")
 
-func _append(mesh: PrimitiveMesh, mat: Material, at: Vector3, basis := Basis.IDENTITY) -> void:
-	if not _surfaces.has(mat):
-		var surface := SurfaceTool.new()
-		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-		surface.set_material(mat)
-		_surfaces[mat] = surface
-	_surfaces[mat].append_from(mesh, 0, Transform3D(basis, at))
+func _scan(id: String, span: float, tint: Vector3, depth := .86) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = MASONRY
+	mat.set_shader_parameter("stone", load(ROOT+id+"_diff.jpg"))
+	mat.set_shader_parameter("arm", load(ROOT+id+"_arm.jpg"))
+	mat.set_shader_parameter("relief", load(ROOT+id+"_nor_gl.jpg"))
+	mat.set_shader_parameter("tint", tint)
+	mat.set_shader_parameter("span", span)
+	mat.set_shader_parameter("bump", depth)
+	if id == "wood_table_large":
+		mat.set_shader_parameter("planks", true)
+		mat.set_shader_parameter("sheen", .27)
+	return mat
 
-func _bake() -> ArrayMesh:
-	var model := ArrayMesh.new()
-	for surface: SurfaceTool in _surfaces.values():
-		surface.commit(model)
-	_surfaces.clear()
-	return model
+func _metal(color: String, metal: float, rough: float) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(color)
+	mat.metallic = metal
+	mat.roughness = rough
+	return mat
 
-func _block(mat: Material, pos: Vector3, size: Vector3, angle := 0.0) -> void:
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	_append(mesh, mat, pos, Basis(Vector3.BACK, angle))
+func _cloth(enamel: bool, detail: bool) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = HERALDRY
+	mat.set_shader_parameter("enamel", enamel)
+	mat.set_shader_parameter("embroidered", detail)
+	return mat
 
-func _plate(mat: Material, pos: Vector3, radius: Vector3) -> void:
-	var mesh := SphereMesh.new()
-	mesh.radial_segments = 16
-	mesh.rings = 8
-	mesh.radius = 1.0
-	mesh.height = 2.0
-	_append(mesh, mat, pos, Basis.from_scale(radius))
+func walnut() -> ShaderMaterial:
+	return _finishes.Oak
 
-func _tube(mat: Material, a: Vector3, b: Vector3, bottom: float, top: float, depth := 1.0, sides := 16) -> void:
-	var mesh := CylinderMesh.new()
-	mesh.height = a.distance_to(b)
-	mesh.bottom_radius = bottom
-	mesh.top_radius = top
-	mesh.radial_segments = sides
-	mesh.rings = 1
-	var axis := (b - a).normalized()
-	var across := axis.cross(Vector3.BACK).normalized()
-	var basis := Basis(across, axis, across.cross(axis) * depth)
-	_append(mesh, mat, (a + b) * 0.5, basis)
+func _part(parent: Node3D, id: String, pos: Vector3, yaw := 0.0, factor := 1.0, reverse := false) -> Node3D:
+	if not _scenes.has(id):
+		_scenes[id] = load(ROOT + id + ".glb")
+	var root: Node3D = _scenes[id].instantiate()
+	parent.add_child(root)
+	root.position = pos
+	root.rotation.y = yaw
+	root.scale = Vector3.ONE * factor
+	for mesh: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		mesh.layers = HALL
+		var tag := String(mesh.name)
+		if _finishes.has(tag):
+			if reverse and tag in ["Shield","Damask","Mantle"]:
+				var dark := tag + "Dark"
+				if not _finishes.has(dark):
+					_finishes[dark] = _finishes[tag].duplicate()
+					_finishes[dark].set_shader_parameter("opposing",true)
+				tag = dark
+			mesh.material_override = _finishes[tag]
+		elif id in ["suit", "helm", "halberd", "greatsword"]:
+			if not _finishes.has(id):
+				var steel := ShaderMaterial.new()
+				steel.shader = preload("res://assets/shaders/plate.gdshader")
+				steel.set_shader_parameter("paint",load(ROOT+id+"_diffuse.jpg"))
+				steel.set_shader_parameter("tooling",load(ROOT+id+"_normal.jpg"))
+				steel.set_shader_parameter("finish",load(ROOT+id+"_orm.jpg"))
+				_finishes[id] = steel
+			mesh.material_override = _finishes[id]
+		elif id == "candles":
+			if not _finishes.has(id):
+				var mat := mesh.get_active_material(0).duplicate() as StandardMaterial3D
+				mat.albedo_color = Color("bba88b")
+				mat.roughness = 1.0
+				mat.metallic = .87
+				mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+				_finishes[id] = mat
+			mesh.material_override = _finishes[id]
+	return root
 
-func _band(mat: Material, lo: float, hi: float, bottom: float, top: float, depth := 1.0, z := 0.0, sides := 16) -> void:
-	_tube(mat, Vector3(0,lo,z), Vector3(0,hi,z), bottom, top, depth, sides)
+func _light(parent: Node3D, pos: Vector3, power: float, radius: float, tint: String) -> OmniLight3D:
+	var light := OmniLight3D.new()
+	parent.add_child(light)
+	light.position = pos
+	light.light_cull_mask = HALL
+	light.light_color = Color(tint)
+	light.light_energy = power
+	light.omni_range = radius
+	light.light_specular = .38
+	light.light_size = 1.1
+	return light
 
-func armour() -> ArrayMesh:
-	# Octagonal plinth, mantle, flared faulds and a ridged cuirass.
-	_band(_granite, 0.0, 0.42, 2.22, 2.12, 0.92, 0, 8)
-	_band(_stone, 0.42, 1.37, 1.92, 1.92, 0.91, 0, 8)
-	_band(_brass, 1.23, 1.31, 1.95, 1.95, 0.91, 0, 8)
-	_band(_granite, 1.37, 1.63, 2.16, 2.10, 0.92, 0, 8)
-	_band(_cloak, 2.0, 8.55, 1.63, 1.24, 0.37, -0.49)
-	_band(_iron, 5.21, 6.32, 1.04, 0.82, 0.67)
-	for j in 3:
-		var y := 5.38 + j * 0.28
-		_band(_steel, y, y + 0.32, 1.28 - 0.09*j, 1.12 - 0.09*j, 0.64)
-	_band(_brass, 6.23, 6.41, 1.02, 0.99, 0.71)
-	_band(_steel, 6.4, 7.78, 0.95, 1.48, 0.71)
-	_band(_steel, 7.78, 8.56, 1.48, 1.12, 0.71)
-	for side in [-1,1]:
-		for rib in 3:
-			var y := 7.02 + 0.24 * rib
-			var root := Vector3(0, y, 0.86 + rib * 0.073)
-			_tube(_iron, root, root + Vector3(side * 1.03, 0.48, -0.23), 0.053, 0.018)
-		_plate(_brass, Vector3(side*0.85,8.12,0.71), Vector3(0.115,0.115,0.08))
-	_band(_iron, 8.43, 8.95, 1.08, 0.64, 0.67)
-	_band(_brass, 8.59, 8.66, 1.0, 0.94, 0.70)
-	for sign_x in [-1.0, 1.0]:
-		_limbs(sign_x)
-	# Closed helm, dark eye slit and a projecting bevor.
-	_plate(_iron, Vector3(0,9.55,0), Vector3(0.81,0.96,0.85))
-	_band(_steel, 8.82, 9.52, 0.57, 0.83, 1.12, 0.19, 8)
-	_band(_dark, 9.52, 9.69, 0.85, 0.86, 1.18, 0.15)
-	_band(_brass, 9.69, 9.79, 0.89, 0.86, 1.12, 0.12)
-	_band(_steel, 9.79, 10.16, 0.85, 0.66, 1.09, 0.09)
-	_band(_steel, 10.16, 10.54, 0.66, 0.085, 1.09, 0.09)
-	_plate(_brass, Vector3(0,10.12,0.04), Vector3(0.056,0.49,0.71))
-	_block(_brass, Vector3(0,9.40,1.091), Vector3(0.10,0.8,0.13))
-	for j in [-2, -1, 1, 2]:
-		_block(_dark, Vector3(j * 0.16,9.28,1.04 - abs(j)*0.058), Vector3(0.056,0.27,0.09))
-	# A two-handed point-down longsword with quillons, fuller and pommel.
-	_band(_edge, 1.64, 2.29, 0.01, 0.26, 0.45, 1.57, 4)
-	_band(_edge, 2.29, 5.83, 0.26, 0.32, 0.45, 1.57, 4)
-	_block(_iron, Vector3(0,4.16,1.69), Vector3(0.06,2.95,0.062))
-	_band(_dark, 5.84, 7.31, 0.145, 0.145, 1.0, 1.57)
-	_plate(_brass, Vector3(0,7.42,1.57), Vector3(0.28,0.29,0.25))
-	return _bake()
+func _fire(parent: Node3D, pos: Vector3, height: float) -> MeshInstance3D:
+	var flame := MeshInstance3D.new()
+	flame.mesh = _flame
+	flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	flame.layers = HALL
+	if height >= 1.0:
+		flame.material_override = _torch
+	flame.position = pos
+	flame.scale = Vector3(height * .165, height, height * .165)
+	parent.add_child(flame)
+	return flame
 
-func _limbs(x: float) -> void:
-	var ankle := Vector3(0.77*x,2.14,0)
-	var knee := Vector3(0.68*x,4.05,0.11)
-	_plate(_iron, ankle + Vector3(0,-0.19,0.33), Vector3(0.51,0.33,0.92))
-	_tube(_steel, ankle, knee, 0.31, 0.49)
-	_tube(_iron, knee, Vector3(x*0.54,5.82,0), 0.46, 0.61)
-	_plate(_steel, knee + Vector3.BACK*0.28, Vector3(0.56,0.54,0.46))
-	_plate(_brass, knee + Vector3.BACK*0.70, Vector3(0.11,0.11,0.07))
-	var shoulder := Vector3(x*1.47,8.10,0)
-	var elbow := Vector3(x*1.65,6.66,0.43)
-	var hand := Vector3(0.17*x,6.55+0.26*x,1.56)
-	_tube(_iron, elbow, shoulder, 0.36, 0.48)
-	_plate(_iron, elbow, Vector3(0.46,0.46,0.5))
-	_tube(_steel, elbow, hand, 0.42, 0.255)
-	_plate(_steel, hand, Vector3(0.38,0.31,0.36))
-	for j in 3:
-		var level := shoulder - Vector3.UP*(0.54 - j*0.24)
-		_tube(_brass if j == 2 else _iron, level, level+Vector3.UP*0.09, 0.64, 0.61, 1.18)
-		_tube(_steel, level+Vector3.UP*0.09, level+Vector3.UP*0.29, 0.61, 0.53, 1.18)
-	_tube(_steel, shoulder, shoulder+Vector3.UP*0.51, 0.77, 0.49, 1.16)
-	_tube(_iron, shoulder-Vector3.UP*0.13, shoulder, 0.82, 0.77, 1.16)
-	_tube(_brass, shoulder, shoulder+Vector3.UP*0.045, 0.79, 0.78, 1.16)
-	_plate(_iron, shoulder+Vector3.UP*0.47, Vector3(0.50,0.15,0.58))
-	_tube(_brass, elbow.lerp(hand, 0.67), elbow.lerp(hand, 0.71), 0.34, 0.33)
-	for digit in 3:
-		_plate(_iron, hand + Vector3((digit-1)*0.16,0,0.30), Vector3(0.079,0.20,0.10))
-	_block(_brass, Vector3(0.67*x,5.77,1.57), Vector3(1.39,0.15,0.23), -0.16*x)
-	_plate(_brass,Vector3(1.31*x,5.66,1.57),Vector3(0.14,0.18,0.15))
+func _sconce(parent: Node3D, pos: Vector3, casts_shadows: bool) -> void:
+	_part(parent, "torch", pos)
+	for i in 5:
+		var angle := i*TAU/5.0
+		_fire(parent, pos + Vector3(.45*sin(angle),.38,.45*cos(angle)), 1.49 + .38*cos(angle))
+	_fire(parent, pos + Vector3.UP*.39, 2.53)
+	var light := _light(parent, pos + Vector3.UP*1.70, TORCH_POWER, 15.5, "ff994c")
+	light.light_size = .63
+	light.shadow_enabled = casts_shadows
+	light.shadow_caster_mask = HALL
+	light.shadow_blur = 1.2
+	_sources.append(light)
 
-func arcade() -> ArrayMesh:
-	# A central pointed arch with bundled shafts and stepped mouldings.
-	for x in [-1.0, 1.0]:
-		for offset in [0.0, 0.52, 1.05]:
-			var foot := Vector3((4.75 + offset)*x, 0, 0)
-			_tube(_stone, foot, foot+Vector3.UP*11, 0.41, 0.39)
-			_tube(_granite, foot, foot+Vector3.UP*1.6, 0.62, 0.53)
-			_tube(_brass, foot+Vector3.UP*10.45, foot+Vector3.UP*10.63, 0.47, 0.47)
-			_tube(_stone, foot+Vector3.UP*10.63, foot+Vector3.UP*11, 0.47, 0.63)
-			var last := foot + Vector3.UP*11
-			for j in range(1, 14):
-				var a := float(j)/13
-				var next := Vector3(foot.x * (1.0 - a*a), 11 + a*(6.71 + offset), 0)
-				_tube(_granite if offset == 0.52 else _stone, last, next, 0.39, 0.39)
-				last = next
-		for y in [0.4,1.6,10.8]:
-			_block(_granite, Vector3(5.31*x,y,0), Vector3(2.48,0.32,1.47))
-	return _bake()
+func _armour(parent: Node3D, x: int, z: int) -> void:
+	var stand := Node3D.new()
+	stand.name = "Armour_%d_%d" % [x,z]
+	parent.add_child(stand)
+	stand.position = Vector3(18.55*x, FLOOR_Y, 8.73*z)
+	stand.rotation.y = atan2(-x*.56,-z)
+	_part(stand,"pedestal",Vector3.ZERO,0,1,z<0)
+	# At 9.5 units per metre the boot-to-crest height is 1.8 m.
+	_part(stand,"suit",Vector3(0,9.06,0),0,8.0)
+	_part(stand,"helm",Vector3(0,16.85,-.33),0,1.88)
+	var outside := -x*z
+	var pole := _part(stand,"halberd",Vector3(outside*3.06,10.95,1.34),outside*PI*.5,10)
+	pole.scale.z *= .69
+	pole.scale.x *= .76
+	_light(stand, Vector3(-outside*6.15,16,5.2), 10.0, 21, "ffbb7c").light_specular = .19
+	_light(stand, Vector3(outside*4,18,-4), 10.0, 19, "c0d3ea").light_specular = .25
+
+func build(parent: Node3D, center: Vector3) -> void:
+	var room := Node3D.new()
+	room.name = "GreatHall"
+	parent.add_child(room)
+	room.position = center
+	var floor_mesh := BoxMesh.new()
+	floor_mesh.size = Vector3(74,1,74)
+	floor_mesh.material = _finishes.Paving
+	var floor_node := MeshInstance3D.new()
+	floor_node.layers = HALL
+	floor_node.mesh = floor_mesh
+	floor_node.position.y = FLOOR_Y - .5
+	room.add_child(floor_node)
+	_part(room,"dais",Vector3.ZERO)
+	for i in 4:
+		var side := Node3D.new()
+		side.name = "Gallery%d" % i
+		room.add_child(side)
+		side.rotation.y = PI * i/2.0
+		side.position = side.basis.z * -34.0
+		_part(side,"gallery",Vector3.ZERO)
+		_light(side, Vector3(0,1.7,4.5), 24, 25, "99b7cf")
+		for sign_x in [-1, 1]:
+			_part(side,"pennant",Vector3(sign_x*14.6,-4.6,2.0),0,1.0,i < 2)
+			_sconce(side, Vector3(sign_x*7.85,.45,8.1), i % 2 == 0)
+			_part(side,"trophy",Vector3(sign_x*26.35,.6,1.7))
+			for blade in [-1,1]:
+				var sword := _part(side,"greatsword",Vector3(sign_x*26.35,.6,1.93+.29*blade),PI*.5,6.75)
+				sword.rotate(Vector3.BACK,blade*.76)
+		# One pool grazes the adjacent trophy racks at each corner.
+		_light(side, Vector3(26.9,4.6,7.1), 12, 15, "efb379")
+	for x in [-1,1]:
+		for z in [-1,1]:
+			_armour(room,x,z)
+
+func candelabrum(parent: Node3D, stem: MeshInstance3D) -> void:
+	var base := stem.position + Vector3.UP * 1.32
+	var holder := _part(parent, "candles", base, 0, 3.0)
+	var assembly: Array[MeshInstance3D] = [stem]
+	for branch: MeshInstance3D in holder.find_children("*", "MeshInstance3D", true, false):
+		assembly.append(branch)
+	for i in 6:
+		var angle := i * PI / 3.0
+		var wick := base + 3.0 * Vector3(.314*cos(angle),1.303,.314*sin(angle))
+		assembly.append(_fire(parent, wick, .62))
+	assembly.append(_fire(parent, base + Vector3.UP * 4.36, .73))
+
+	# Give all parts the same bounds so a turn never leaves a burning wick
+	# suspended in front of the camera after the holder has faded away.
+	var bounds := AABB(stem.position - Vector3(1.5,6.96,1.5), Vector3(3,14,3))
+	for part in assembly:
+		part.custom_aabb = part.global_transform.affine_inverse() * (parent.global_transform * bounds)
+		part.visibility_range_begin = 27.0
+		part.visibility_range_begin_margin = 1.0
+		part.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+
+func flicker(delta: float) -> void:
+	_time += delta
+	for i in _sources.size():
+		var t := _time+i*1.91
+		_sources[i].light_energy = TORCH_POWER * (1.0 + .055*sin(6.1*t) + .04*cos(13.7*t))

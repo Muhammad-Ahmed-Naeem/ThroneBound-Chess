@@ -1,50 +1,39 @@
 shader_type spatial;
 render_mode unshaded;
 
-// Three leaded lancets and a rose window with radial stone tracery.
+// Glazing lives behind actual mouldings. Muted daylight graduates toward
+// the vault. The lower panes catch much less sky than the rose does.
 float hash(vec2 p) {
-	return fract(53.714 * fract(dot(p, vec2(0.0671,0.00584))));
+	return fract(53.714 * fract(dot(p,vec2(.0671,.00584))));
 }
-float band(float d, float width, float aa) {
-	return 1.0 - smoothstep(width-aa, width+aa, abs(d));
-}
-
 void fragment() {
-	vec2 p = (UV - vec2(0.5, 1.0)) * vec2(10.0, -18.0);
-	float arch = abs(p.x) / 4.7 + pow(max(p.y - 11.0, 0.0) / 6.7, 2.0);
-	float aa = clamp(fwidth(p.x) * 0.58, 0.013, 0.095);
-	if (arch > 1.0) { discard; }
-	vec3 lead = vec3(0.005, 0.007, 0.014);
-	vec3 amber = vec3(0.49, 0.235, 0.069);
-	vec3 ruby = vec3(0.20, 0.033, 0.039);
-	vec3 blue = vec3(0.053, 0.116, 0.237);
-	float x = mod(p.x + 1.48, 2.96) - 1.48;
-	vec2 grid = vec2(x + p.y*0.71, x - p.y*0.71)*1.2;
-	float variation = hash(floor(grid));
-	float grain = hash(floor(p*13.0));
-	float texture_light = (0.63 + variation*0.53 + grain * 0.26);
-	vec2 joints = abs(fract(grid)-0.5);
-	vec3 glass = mix(blue, vec3(0.15,0.34,0.5),variation*variation);
-	glass = mix(glass, amber, 0.65*band(length(joints-0.5),0.17,aa));
-	glass = mix(glass, lead, band(max(joints.x,joints.y)-0.5,0.038,aa));
-	float lane = max(abs(x)*0.79, max(p.y-6.5,0.0)*0.37 + pow(abs(x)*0.71,2.0));
-	glass = mix(glass, ruby, smoothstep(0.72,0.78,lane));
-	glass = mix(glass, amber, band(lane-0.87,0.034,aa));
-	glass = mix(glass, lead, smoothstep(0.91,0.98,lane));
-	vec2 rose = p - vec2(0.0,12.03);
-	float r = length(rose);
-	if (r < 2.91) {
-		float wedge = mod(atan(rose.y,rose.x) + PI/12.0,PI/6.0) - PI/12.0;
-		vec2 petal = vec2(cos(wedge),sin(wedge))*r;
-		float lens = length((petal-vec2(1.46,0.0))*vec2(0.48,1.0));
-		glass = mix(blue*0.68,lead,smoothstep(2.6,2.75,r));
-		glass = mix(glass, lead, band(lens-0.43,0.097,aa));
-		glass = mix(glass, ruby, band(lens,0.335,aa));
-		glass = mix(glass, amber, band(lens-0.25,0.045,aa));
-		glass = mix(glass, blue*1.85, band(lens,0.16,aa));
-		glass = mix(glass, lead, band(r-0.62,0.09,aa) + band(r-2.46,0.106,aa));
-		glass = mix(glass, amber, band(r-2.67,0.046,aa) + band(r-0.45,0.055,aa));
-		glass = mix(glass, amber, band(r,0.24,aa));
+	vec2 p = vec2((UV.x-.5)*10.5, (1.-UV.y)*21.4-7.9);
+	float a = abs(p.x);
+	float height = p.y;
+	float alley = mod(p.x+1.68,3.36)-1.68;
+	float inset = abs(alley)/1.68+pow(max(0.,(height-1.42)/2.74),2.);
+	vec2 q = p-vec2(0,6.85);
+	float radius = length(q);
+	float theta = atan(q.y,q.x);
+	float w = min(.1,fwidth(p.x)*.65);
+	vec3 lead = vec3(.003,.004,.005);
+	vec3 glass = vec3(.20,.237,.27);
+	vec2 lattice = vec2(alley+.55*p.y,alley-.55*p.y)*1.91;
+	vec2 lozenge = abs(fract(lattice)-.5);
+	float bar = smoothstep(.39-w,.44+w,max(lozenge.x,lozenge.y));
+	float glint = hash(floor(lattice));
+	vec3 color = mix(glass * (.34+.66*glint),lead,bar);
+	if (inset > .82) { color = vec3(.25,.14,.05); }
+	if (inset > .9 || height < -7.3) { color = lead; }
+	if (radius < 3.36) {
+		float d = mod(theta + 3.14159/12.,3.14159/6.)-3.14159/12.;
+		float petal = length((vec2(cos(d),sin(d))*radius-vec2(1.96,0.))*vec2(.38,1.));
+		color = mix(vec3(.22,.155,.073),glass*1.26,smoothstep(.17,.37,petal));
+		if (petal>.39) { color = glass*.33; }
+		if (abs(petal-.28)<.043 || abs(petal-.46)<.05) { color = lead; }
+		if (radius < .91) { color = mix(glass,vec3(.36,.207,.083), step(.48,radius)); }
+		color *= (.68+.55*glint)*(1.-bar*.72);
 	}
-	ALBEDO = glass * texture_light * smoothstep(0.9,11.0,p.y)*0.71;
+	float dust = .83+.33*hash(floor(p*23.));
+	ALBEDO = color * dust * (.14+.85*smoothstep(-6.,9.,height));
 }

@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded, shadows_disabled, fog_disabled;
 
 // Unit sphere centered on the wick. Only the tip bends freely in the draft.
+uniform vec3 flame_tint = vec3(1.0);
 varying float height;
 varying float heat;
 
@@ -26,5 +27,5 @@ void fragment() {
 	float middle = smoothstep(0.06, 0.32, height) * (1.0 - smoothstep(0.43, 1.0, height));
 	vec3 hot = mix(vec3(1.0, 0.165, 0.009), vec3(1.0, 0.82, 0.34), core*middle);
 	vec3 base = mix(vec3(0.13, 0.20, 0.52), hot, smoothstep(0.0, 0.20, height));
-	ALBEDO = base * (1.25 + 5.6*middle) * heat;
+	ALBEDO = flame_tint * base * (1.25 + 5.6*middle) * heat;
 }

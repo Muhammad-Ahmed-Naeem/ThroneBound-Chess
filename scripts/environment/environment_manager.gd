@@ -13,8 +13,11 @@ static func graveyard_slot(white: bool, index: int) -> Vector3:
 	var distance := TRAY_OFFSET + (-1.0 if index < 8 else 1.0)
 	return Vector3(CENTER.x + (-distance if white else distance), 0, (index % 8) * 2)
 
+var _fittings: Fittings
+
 func _ready() -> void:
-	_build_room()
+	_fittings = Fittings.new(flame_mesh())
+	_fittings.build(self, CENTER)
 	_setup_lighting()
 
 func _material(color: Color, metal := 0.0) -> StandardMaterial3D:
@@ -25,14 +28,9 @@ func _material(color: Color, metal := 0.0) -> StandardMaterial3D:
 	mat.roughness = 0.88 if metal < 0.5 else 0.35
 	return mat
 
-func _place(mesh: Mesh, pos: Vector3, near_limit := 0.0) -> MeshInstance3D:
+func _place(mesh: Mesh, pos: Vector3) -> MeshInstance3D:
 	var node := MeshInstance3D.new()
 	node.mesh = mesh
-	if near_limit > 0.0:
-		# Fade foreground furnishings before the orbit crosses them.
-		node.visibility_range_begin = near_limit
-		node.visibility_range_begin_margin = 1.0
-		node.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	node.position = pos
 	add_child(node)
 	return node
@@ -43,73 +41,8 @@ func _box(pos: Vector3, size: Vector3, mat: Material) -> void:
 	box.material = mat
 	_place(box, pos)
 
-func _build_room() -> void:
-	var stone := _material(Color("353139"))
-	var slabs := ShaderMaterial.new()
-	slabs.shader = preload("res://assets/shaders/stone_floor.gdshader")
-	_box(Vector3(7,-10,7), Vector3(80,1,80), slabs)
-	var hall := ShaderMaterial.new()
-	hall.shader = preload("res://assets/shaders/hall.gdshader")
-	for side in [-1, 1]:
-		_box(CENTER + Vector3(0, 4, 28 * side), Vector3(54, 30, 2), hall)
-		_box(CENTER + Vector3(28 * side, 4, 0), Vector3(2, 30, 54), hall)
-	_build_gallery()
-	var pillar := CylinderMesh.new()
-	pillar.top_radius = 1.5
-	pillar.bottom_radius = 1.7
-	pillar.height = 30
-	pillar.material = stone
-	var collar := CylinderMesh.new()
-	collar.height = 0.33
-	collar.top_radius = 1.86
-	collar.bottom_radius = 1.96
-	collar.material = stone
-	for x in [-16, 30]:
-		for z in [-14, 28]:
-			var pos := Vector3(x,-5,z)
-			_place(pillar, pos, 24)
-			for y in [-3.6, -2.4, 2.8, 3.3, 10.6]:
-				_place(collar, pos + Vector3.UP*y, 24)
-
-func _build_gallery() -> void:
-	var maker := Fittings.new()
-	var knight := maker.armour()
-	var arch := maker.arcade()
-	var glass := QuadMesh.new()
-	glass.size = Vector2(10,18)
-	var panes := ShaderMaterial.new()
-	panes.shader = preload("res://assets/shaders/lancet.gdshader")
-	glass.material = panes
-	for wall in 4:
-		var yaw := wall * PI * 0.5
-		var outward := Vector3.BACK.rotated(Vector3.UP, yaw)
-		var foot := CENTER + outward * 26 + Vector3.DOWN * 9.5
-		_place(arch, foot).rotation.y = yaw
-		var window := _place(glass, foot + Vector3.UP * 9 + outward * 0.32)
-		window.rotation.y = yaw + PI
-		window.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var moon := OmniLight3D.new()
-		moon.position = foot - outward * 3.0 + Vector3.UP * 6
-		moon.light_color = Color("88b4fc")
-		moon.light_energy = 8.0
-		moon.light_specular = 0.2
-		moon.omni_range = 13.0
-		add_child(moon)
-	for x in [-1, 1]:
-		for z in [-1, 1]:
-			var at := CENTER + Vector3(20.35 * x, -9.5, 9.25 * z)
-			var guard := _place(knight, at, 25.5)
-			guard.rotation.y = atan2(-x * 0.68, -z)
-			var lantern := OmniLight3D.new()
-			lantern.position = at + Vector3(-3*x, 9.75, -3*z)
-			lantern.omni_range = 9
-			lantern.light_color = Color("ffbe77")
-			lantern.light_energy = 5.0
-			add_child(lantern)
-
 func build_table(board_bottom: float) -> void:
-	var wood := ShaderMaterial.new()
-	wood.shader = preload("res://assets/shaders/mahogany.gdshader")
+	var wood := _fittings.walnut()
 	var brass := _material(Color("b68649"), 0.72)
 	var velvet := ShaderMaterial.new()
 	velvet.shader = preload("res://assets/tray.gdshader")
@@ -135,12 +68,16 @@ func build_table(board_bottom: float) -> void:
 	for x in [-12,12]:
 		for z in [-8,8]:
 			_place(leg, CENTER + Vector3(x,-5.6,z))
-	_build_candle_stands(brass)
+	_build_candle_stands(_material(Color("82603b"), 0.78))
 
 # A turned brass stem, foot and drip pan share one surface across all four stands.
 func _turned_stem(brass: Material) -> ArrayMesh:
 	var profile := [
-		Vector2(0.5,-9.5), Vector2(0.5,-0.6), Vector2(0.32,-0.48),
+		Vector2(.65,-6.96), Vector2(.65,-6.77), Vector2(.61,-6.72),
+		Vector2(.59,-6.54), Vector2(.52,-6.38), Vector2(.47,-6.27),
+		Vector2(.47,-6.09), Vector2(.36,-6.06), Vector2(.25,-1.35),
+		Vector2(.42,-1.27), Vector2(.43,-1.15), Vector2(.29,-1.10),
+		Vector2(.39,-.86), Vector2(.39,-.74), Vector2(.31,-.6),
 		Vector2(0.21,-0.12), Vector2(0.35,0), Vector2(0.35,0.1),
 		Vector2(0.17,0.2), Vector2(0.12,0.6), Vector2(0.26,0.86),
 		Vector2(0.18,1.04), Vector2(0.81,1.22), Vector2(0.81,1.32),
@@ -160,40 +97,13 @@ func _turned_stem(brass: Material) -> ArrayMesh:
 
 func _build_candle_stands(brass: Material) -> void:
 	var stem := _turned_stem(brass)
-	var wax := _material(Color("edcb99"))
-	var flame := flame_mesh()
-	var wick := CylinderMesh.new()
-	wick.top_radius = 0.019
-	wick.bottom_radius = 0.024
-	wick.height = 0.105
-	wick.material = _material(Color("331c11"))
-	var drip := SphereMesh.new()
-	drip.material = wax
-	drip.radius = 0.035
-	drip.height = 0.29
-	var candles: Array[CylinderMesh] = []
-	for height in [0.69, 1.26, 0.92]:
-		var candle := CylinderMesh.new()
-		candle.top_radius = 0.165
-		candle.bottom_radius = 0.18
-		candle.height = height
-		candle.material = wax
-		candles.append(candle)
 	for x in [-1,1]:
 		for z in [-1,1]:
-			var foot := CENTER + Vector3(x * 14.6, 0, z * 10.75)
-			_place(stem, foot, 27.5)
-			for i in 3:
-				var base := foot + Vector3(0.42 * (i - 1), 1.32, 0.23 if i == 1 else -0.16)
-				_place(candles[i], base + Vector3.UP * candles[i].height * 0.5, 23.0)
-				var tip := base + Vector3.UP * candles[i].height
-				_place(wick, tip + Vector3.UP * 0.05, 23.0)
-				_place(drip, tip + Vector3(0.04 * (i - 1), -0.14, -z * 0.154), 23.0)
-				var tongue := _place(flame, tip + Vector3.UP * 0.055, 23.0)
-				tongue.scale = Vector3(0.14, 0.82, 0.14)
-				tongue.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var foot := CENTER + Vector3(x * 14.6, -2.54, z * 10.75)
+			_fittings.candelabrum(self, _place(stem, foot))
 			var glow := OmniLight3D.new()
-			glow.position = foot + Vector3.UP * 2.98
+			glow.light_cull_mask = 1
+			glow.position = foot + Vector3.UP * 5.52
 			glow.light_color = Color("ffad56")
 			glow.light_energy = 7
 			glow.omni_range = 10
@@ -213,6 +123,7 @@ static func flame_mesh() -> SphereMesh:
 
 func _process(delta: float) -> void:
 	_elapsed += delta
+	_fittings.flicker(delta)
 	for i in _lights.size():
 		var t := _elapsed + i * 1.79
 		var draft := sin(t * 3.9) + 0.44 * sin(t * 8.2 + i)
@@ -243,6 +154,7 @@ func _setup_lighting() -> void:
 	add_child(world)
 
 	var key := DirectionalLight3D.new()
+	key.light_cull_mask = 1
 	key.light_color = Color("fff2d7")
 	key.light_energy = 0.97
 	key.light_specular = 0.5
@@ -253,6 +165,7 @@ func _setup_lighting() -> void:
 	add_child(key)
 	# Grazing, shadowless fill separates the ebony silhouettes from the dark inlay.
 	var fill := DirectionalLight3D.new()
+	fill.light_cull_mask = 1
 	fill.rotation_degrees = Vector3(-22, 121, 0)
 	fill.light_color = Color("c1d8ff")
 	fill.light_energy = 1.08
@@ -260,6 +173,7 @@ func _setup_lighting() -> void:
 	add_child(fill)
 	for side in [-1,1]:
 		var torch := OmniLight3D.new()
+		torch.light_cull_mask = 1
 		torch.light_color = Color("ffad61")
 		torch.light_energy = 4.0
 		torch.light_specular = 0.0
