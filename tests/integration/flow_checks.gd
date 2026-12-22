@@ -17,6 +17,8 @@ func _ready() -> void:
 	SceneTransition.change_scene("res://scenes/ui/main_menu.tscn")
 	var menu = await _scene("MainMenu")
 	assert(get_viewport().get_camera_3d() != null)
+	var shade := menu.get_node("Backdrop/Shade") as TextureRect
+	assert(shade.size.is_equal_approx(get_viewport().get_visible_rect().size))
 	assert(Soundscape._score.bus == "Music" and Soundscape._score.stream.loop)
 	assert(Soundscape._focus.bus == "SFX" and Soundscape._confirm.bus == "SFX")
 	if DisplayServer.get_name() != "headless":

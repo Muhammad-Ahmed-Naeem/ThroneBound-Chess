@@ -63,6 +63,10 @@ func _place(type: ChessTypes.PieceType, color: ChessTypes.PieceColor, at: Vector
 func _frame() -> void:
 	var screen := get_viewport().get_visible_rect().size
 	var aspect := screen.x / screen.y
+	var shade := get_parent().get_node("Shade") as TextureRect
+	shade.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	shade.position = Vector2.ZERO
+	shade.size = screen
 	_focus.x = 1.68 - aspect * 0.85
 	_camera.fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(12.5)) * maxf(1, 1.51 / aspect)))
 
