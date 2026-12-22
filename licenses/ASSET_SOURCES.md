@@ -87,3 +87,20 @@ The original sword, spear, arrow and spell impact files remain archived. Only th
 ## Original chamber music and foley
 
 This project contains an original 32-bar score (`assets/audio/royal_chamber.ogg`, 87.36 seconds, 44.1 kHz stereo) and three synthesized wooden contact cues (`piece_settle.wav`, `ui/focus.wav`, `ui/confirm.wav`). The sounds were synthesized for Thronebound Chess from oscillators, filtered noise and simulated room reflections. No external recordings, sample libraries or third-party compositions were used. The editable arrangement and synthesis code live in `tools/audio/render_chamber.py`. The Python dependencies and Ogg encoder are offline development tools only. The original ambient and button WAVs remain archived and unused.
+
+## The Keep — environment sources
+
+Only the surroundings use these assets. All source files below are dedicated to the public domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The publishers explicitly permit commercial use, adaptation and redistribution. No game assets from the visual reference are included.
+
+| Publisher and source | Project files under `assets/environments/keep/` | Integration |
+| --- | --- | --- |
+| Mint [Medieval Knight Armor](https://mint.gg/free-3d-models/medieval-knight-armor) | `suit.glb` and `suit_*` | Static plate suit with separate PBR maps |
+| Mint [Medieval Knight Helmet](https://mint.gg/free-3d-models/medieval-knight-helmet) | `helm.glb` and `helm_*` | Removed stand, fitted to gorget |
+| Mint [Medieval Halberd](https://mint.gg/free-3d-models/medieval-halberd) | `halberd.glb` and `halberd_*` | Polearm for the armour displays |
+| Mint [Claymore Greatsword](https://mint.gg/free-3d-models/claymore-greatsword) | `greatsword.glb` and `greatsword_*` | Wall-mounted weapons |
+| Mint [Antique Brass Candelabra](https://mint.gg/free-3d-models/antique-brass-candelabra), based on Poly Haven [Brass Candleholders](https://polyhaven.com/a/brass_candleholders) | `candles.glb` and `candles_*` | Detached original static flame planes and fitted animated flames |
+| Poly Haven [Medieval Blocks 03](https://polyhaven.com/a/medieval_blocks_03) | `medieval_blocks_03_*` | Masonry |
+| Poly Haven [Stone Floor](https://polyhaven.com/a/stone_floor) | `stone_floor_*` | Flagstones |
+| Poly Haven [Wood Table Large](https://polyhaven.com/a/wood_table_large) | `wood_table_large_*` | Hardwood |
+
+Each Mint source page lists its file-specific CC0 dedication. [Poly Haven's asset license](https://polyhaven.com/license) covers the 1K diffuse, OpenGL normal and packed AO/roughness/metallic maps. Original embedded model textures were externalized to keep one copy per texture. The library models are static. All display arrangements, architectural geometry and heraldry are project-specific.
