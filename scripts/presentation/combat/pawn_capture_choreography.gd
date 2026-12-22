@@ -8,7 +8,7 @@
 ##   2. Backward lean: mesh tilts back slightly (0.09s)
 ##   3. Lunge approach: pawn moves aggressively toward target (0.22s)
 ##   4. Thrust snap: short forward pop to contact point (0.09s)
-##   5. Impact: physical VFX + spear sound + defender reaction
+##   5. Impact: physical VFX + wooden contact + defender reaction
 ##   6. Brief hold (0.05s)
 ##   7. Settle: return to target_world position + reset rotation (0.16s)
 ##   8. Complete
@@ -54,21 +54,7 @@ func _execute_impl(ctx: CaptureContext) -> void:
 		attacker.trigger_impact_shake()
 		_impact_vfx(ctx, ctx.defender_world)
 		_camera_shake(ctx, _profile.camera_shake_strength)
-
-		if ctx.audio != null and ctx.audio.has_method("play_spear_thrust"):
-			ctx.audio.play_spear_thrust(ctx.defender_world)
-		elif ctx.audio != null:
-			ctx.audio.play_capture_impact(ctx.defender_world)
-
-		if ctx.audio != null:
-			ctx.audio.play_defeat_clash(ctx.defender_world)
-		DefenderReaction.react(
-			ctx.defender,
-			DefenderReaction.ReactionType.PHYSICAL_MELEE,
-			ctx.graveyard_target
-		)
-		if ctx.audio != null:
-			ctx.audio.play_graveyard_tumble(ctx.graveyard_target)
+		_defeat(ctx)
 	)
 
 	# 6. Hold briefly

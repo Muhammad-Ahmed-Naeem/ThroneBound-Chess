@@ -19,13 +19,16 @@
 
 | Project Filename | Original Filename | Purpose |
 |-----------------|------------------|---------|
+| `piece_contact_0.wav` through `piece_contact_2.wav` | `impactWood_light_000.ogg` through `impactWood_light_002.ogg` | Three wooden capture takes. Mixed with original synthesized contact, recoil and reflections by `tools/audio/render_contacts.py` |
 | `sword_impact.ogg` | `impactMetal_heavy_000.ogg` | Queen/King sword contact |
 | `spear_thrust.ogg` | `impactPunch_heavy_000.ogg` | Pawn spear thrust contact |
 | `arrow_impact.ogg` | `impactWood_heavy_000.ogg` | Rook projectile impact |
 | `horse_charge.ogg` | `footstep_wood_000.ogg` | Knight charge sound |
 | `spell_impact.ogg` | `impactBell_heavy_000.ogg` | Bishop magical impact |
 
-**Download date:** 2026-09-03  
+The original sword, spear, arrow and spell impact files remain archived. Only the new wooden takes play at contact.
+
+**Download date:** 2026-09-03
 
 ---
 
@@ -79,7 +82,7 @@
 
 | Project Filename | Original Filename | Purpose |
 |-----------------|------------------|---------|
-| `defeat_clash.ogg` | `sword_clash.1.ogg` | Sharp, realistic sword clash when any piece is defeated |
+| `defeat_clash.ogg` | `sword_clash.1.ogg` | Former defeat sound, archived |
 
 ## Original chamber music and foley
 

@@ -189,7 +189,7 @@ CapturePresentationManager          [ORCHESTRATOR — unchanged public API]
 `CaptureContext` uses `move.captured_piece.position` (not `move.to_position`) to compute `defender_world`. All choreographies target the actual captured pawn position, not the destination square.
 
 ### Audio Integration
-Movement and combat use the SFX bus. The knight charge starts at takeoff. Kenney supplies the weapon and spell sounds. The shared defeat cue is `defeat_clash.ogg` by starninjas. The old explosion and tumble cues are silent and their WAV files are no longer loaded.
+Movement and combat use the SFX bus. The knight charge starts at takeoff. Approach cues precede one wooden contact at the defender’s square, including en passant and the main arrow of each volley. The shared reaction selects among three takes without consecutive repeats. The old metal, punch, explosion and tumble impacts are silent.
 
 ### VFX Additions (VFXController)
 - `play_magical_impact_vfx()` — Blue-purple arcane burst for Bishop
@@ -238,7 +238,7 @@ The main menu, setup and standalone settings share `menu_backdrop.tscn`. Its cam
 
 The `Soundscape` autoload owns one looping Music player and two short SFX voices for menu actions. Music continues under overlays and fades from −8 dB in menus to −15 dB during play. Headless runs skip music playback. Window close and Quit share the fade and shutdown path. The editable arrangement and wooden contact synthesis are in `tools/audio/render_chamber.py`. Runtime builds only need the imported audio files.
 
-`AudioController` plays spatial SFX on the board. Its transform mirrors the camera's horizontal axis to match the reflected 3D image. A normal move plays one wooden contact at the end of the movement. Castling uses the king's landing. Captures retain the six distinct sound sequences.
+`AudioController` plays spatial SFX on the board. Its transform mirrors the camera's horizontal axis to match the reflected 3D image. A normal move plays one wooden contact at the end of the movement. Castling uses the king's landing. The six capture choreographies share a single contact cue through `CaptureChoreographyBase._defeat()`.
 
 ### Verification
 

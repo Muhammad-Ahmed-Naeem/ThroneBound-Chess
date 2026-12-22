@@ -92,23 +92,7 @@ func _on_projectile_impact(ctx: CaptureContext) -> void:
 	# Visual impact at defender position
 	_magical_impact_vfx(ctx, ctx.defender_world)
 	_camera_shake(ctx, _profile.camera_shake_strength)
-
-	# Audio: spell impact
-	if ctx.audio != null and ctx.audio.has_method("play_spell_impact"):
-		ctx.audio.play_spell_impact(ctx.defender_world)
-
-	# Trigger defender reaction
-	if ctx.audio != null:
-		ctx.audio.play_defeat_clash(ctx.defender_world)
-	DefenderReaction.react(
-		ctx.defender,
-		DefenderReaction.ReactionType.RANGED_IMPACT,
-		ctx.graveyard_target
-	)
-
-	# Audio: graveyard tumble
-	if ctx.audio != null:
-		ctx.audio.play_graveyard_tumble(ctx.graveyard_target)
+	_defeat(ctx, DefenderReaction.ReactionType.RANGED_IMPACT)
 
 	# Impact hold pause, then move bishop to destination
 	var attacker := ctx.attacker

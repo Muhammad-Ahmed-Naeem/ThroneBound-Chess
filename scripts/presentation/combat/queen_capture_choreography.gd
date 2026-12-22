@@ -48,6 +48,8 @@ func _execute_impl(ctx: CaptureContext) -> void:
 	t.set_parallel(false)
 
 	# 4. Slash + lunge — simultaneous fast movement + sweep rotation
+	if ctx.audio != null:
+		t.tween_callback(ctx.audio.play_sword_swing.bind(ctx.defender_world))
 	t.set_parallel(true).chain()
 	t.tween_property(attacker, "position", ctx.defender_world, _profile.attack_duration
 	).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
@@ -65,23 +67,7 @@ func _execute_impl(ctx: CaptureContext) -> void:
 		attacker.trigger_impact_shake()
 		_impact_vfx(ctx, ctx.defender_world)
 		_camera_shake(ctx, _profile.camera_shake_strength)
-
-		if ctx.audio != null and ctx.audio.has_method("play_sword_swing"):
-			ctx.audio.play_sword_swing(ctx.defender_world)
-		if ctx.audio != null and ctx.audio.has_method("play_sword_impact"):
-			ctx.audio.play_sword_impact(ctx.defender_world)
-		elif ctx.audio != null:
-			ctx.audio.play_capture_impact(ctx.defender_world)
-
-		if ctx.audio != null:
-			ctx.audio.play_defeat_clash(ctx.defender_world)
-		DefenderReaction.react(
-			ctx.defender,
-			DefenderReaction.ReactionType.PHYSICAL_MELEE,
-			ctx.graveyard_target
-		)
-		if ctx.audio != null:
-			ctx.audio.play_graveyard_tumble(ctx.graveyard_target)
+		_defeat(ctx)
 	)
 
 	# 6. Hold

@@ -71,19 +71,7 @@ func _execute_impl(ctx: CaptureContext) -> void:
 		attacker.trigger_impact_shake()
 		_impact_vfx(ctx, ctx.defender_world)
 		_camera_shake(ctx, _profile.camera_shake_strength)
-
-		if ctx.audio != null:
-			ctx.audio.play_capture_impact(ctx.defender_world)
-
-		if ctx.audio != null:
-			ctx.audio.play_defeat_clash(ctx.defender_world)
-		DefenderReaction.react(
-			ctx.defender,
-			DefenderReaction.ReactionType.PHYSICAL_MELEE,
-			ctx.graveyard_target
-		)
-		if ctx.audio != null:
-			ctx.audio.play_graveyard_tumble(ctx.graveyard_target)
+		_defeat(ctx)
 	)
 
 	# 5. Hold (brief — knight "lands" heavily)

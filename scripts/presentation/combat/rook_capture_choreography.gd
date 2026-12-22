@@ -100,23 +100,8 @@ func _on_projectile_impact(ctx: CaptureContext, is_main: bool, hit_pos: Vector3)
 	# Physical impact VFX at the specific hit position
 	_physical_impact_vfx(ctx, hit_pos)
 	_camera_shake(ctx, _profile.camera_shake_strength * (1.0 if is_main else 0.5))
-
-	# Audio: arrow/bolt impact
-	if ctx.audio != null and ctx.audio.has_method("play_arrow_impact"):
-		ctx.audio.play_arrow_impact(hit_pos)
-
 	if is_main:
-		# Trigger defender reaction (ranged — stronger upward burst) only on the first main hit
-		if ctx.audio != null:
-			ctx.audio.play_defeat_clash(ctx.defender_world)
-		DefenderReaction.react(
-			ctx.defender,
-			DefenderReaction.ReactionType.RANGED_IMPACT,
-			ctx.graveyard_target
-		)
-
-		if ctx.audio != null:
-			ctx.audio.play_graveyard_tumble(ctx.graveyard_target)
+		_defeat(ctx, DefenderReaction.ReactionType.RANGED_IMPACT)
 
 		# Brief hold then advance tower to destination
 		var attacker := ctx.attacker

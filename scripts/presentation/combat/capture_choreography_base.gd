@@ -100,6 +100,12 @@ func _physical_impact_vfx(ctx: CaptureContext, pos: Vector3) -> void:
 
 # ─── VALIDATION AND FALLBACK ─────────────────────────────────────────────────
 
+func _defeat(ctx: CaptureContext, reaction := DefenderReaction.ReactionType.PHYSICAL_MELEE) -> void:
+	if ctx.audio != null:
+		ctx.audio.play_capture_impact(ctx.defender_world)
+	DefenderReaction.react(ctx.defender, reaction, ctx.graveyard_target)
+
+
 func _validate_context(ctx: CaptureContext) -> bool:
 	if not is_instance_valid(ctx.attacker):
 		push_warning("[Combat] Choreography aborted: attacker PieceController invalid.")
@@ -128,12 +134,7 @@ func _generic_fallback(ctx: CaptureContext) -> void:
 	t.tween_callback(func():
 		ctx.attacker.trigger_impact_shake()
 		_impact_vfx(ctx, ctx.target_world)
-		if ctx.audio != null:
-			ctx.audio.play_defeat_clash(ctx.defender_world)
-		DefenderReaction.react(ctx.defender, DefenderReaction.ReactionType.PHYSICAL_MELEE, ctx.graveyard_target)
-		if ctx.audio:
-			ctx.audio.play_capture_impact(ctx.target_world)
-			ctx.audio.play_graveyard_tumble(ctx.graveyard_target)
+		_defeat(ctx)
 	)
 	t.tween_interval(0.20)
 	t.tween_callback(func():

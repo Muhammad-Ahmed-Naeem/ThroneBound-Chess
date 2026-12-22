@@ -6,6 +6,12 @@ const STARTS := [Vector2i(2,3),Vector2i(2,2),Vector2i(1,2),Vector2i(3,1),Vector2
 var board: BoardView
 var times: Array[int] = []
 var last_tick := 0
+var contacts: Array[AudioStream] = []
+
+func _on_sound(player: Node) -> void:
+	if player is AudioStreamPlayer3D and player.stream in board._audio_controller._contacts:
+		assert(player.bus == "SFX")
+		contacts.append(player.stream)
 
 func _process(_delta: float) -> void:
 	var now := Time.get_ticks_usec()
@@ -21,6 +27,8 @@ func _ready() -> void:
 	SceneTransition.current_config.game_mode = GameConfiguration.GameMode.VS_AI if ai else GameConfiguration.GameMode.LOCAL_2_PLAYER
 	board = preload("res://scenes/chess/chess_board.tscn").instantiate()
 	add_child(board)
+	assert(board._audio_controller._contacts.size() == 3)
+	board._audio_controller.child_entered_tree.connect(_on_sound)
 	await get_tree().create_timer(0.7).timeout
 	print("Viewport ", get_viewport().get_texture().get_size() if DisplayServer.get_name() != "headless" else Vector2.ZERO,
 			" VSync ", DisplayServer.window_get_vsync_mode(), " frame limit ", Engine.max_fps)
@@ -29,6 +37,7 @@ func _ready() -> void:
 	for color in [ColorSide.WHITE, ColorSide.BLACK]:
 		for type in STARTS.size():
 			var target := _position(type, color)
+			var count := contacts.size()
 			if ai:
 				board._stockfish.request_move(board._game, GameConfiguration.AIDifficulty.MEDIUM)
 				await board._game.move_executed
@@ -37,6 +46,9 @@ func _ready() -> void:
 				board._handle_square_click(target)
 			assert(board._capture_manager._is_busy, "Expected queen capture")
 			await board._capture_manager.capture_presentation_finished
+			assert(contacts.size() == count + 1, "One contact per capture, including volleys")
+			if count > 0:
+				assert(contacts[-1] != contacts[-2])
 			var piece: PieceController = board._pieces[target]
 			assert(piece.logical_piece.type == type and piece.logical_piece.color == color)
 			assert(piece.position.is_equal_approx(board.chess_to_world(target)))
