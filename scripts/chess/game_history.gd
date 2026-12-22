@@ -8,6 +8,7 @@ class Snapshot:
 	var black_queenside: bool
 	var en_passant_target # Variant, null or Vector2i
 	var halfmove_clock: int
+	var key_count: int
 	
 var white_can_castle_kingside: bool = true
 var white_can_castle_queenside: bool = true
@@ -28,6 +29,7 @@ func push_state() -> void:
 	snap.black_queenside = black_can_castle_queenside
 	snap.en_passant_target = en_passant_target
 	snap.halfmove_clock = halfmove_clock
+	snap.key_count = position_keys.size()
 	history_stack.append(snap)
 
 func pop_state() -> void:
@@ -40,9 +42,10 @@ func pop_state() -> void:
 		en_passant_target = snap.en_passant_target
 		halfmove_clock = snap.halfmove_clock
 		
-		# Also pop the position key if we recorded one for the popped move
-		if position_keys.size() > history_stack.size():
-			position_keys.pop_back()
+		# The starting position has a key but no move. Simulations have a
+		# snapshot but no key. Restore the count saved at this exact depth.
+		if position_keys.size() > snap.key_count:
+			position_keys.resize(snap.key_count)
 
 func record_position(board: BoardState, current_turn: ChessTypes.PieceColor) -> void:
 	position_keys.append(generate_position_key(board, current_turn))
@@ -52,7 +55,7 @@ func generate_position_key(board: BoardState, current_turn: ChessTypes.PieceColo
 	var key = "Turn:" + str(current_turn) + "|"
 	key += "W_Castle:" + str(white_can_castle_kingside) + str(white_can_castle_queenside) + "|"
 	key += "B_Castle:" + str(black_can_castle_kingside) + str(black_can_castle_queenside) + "|"
-	key += "EP:" + (str(en_passant_target) if en_passant_target != null else "-") + "|"
+	key += "EP:" + (str(en_passant_target) if _has_legal_en_passant(board, current_turn) else "-") + "|"
 	key += "Board:"
 	for y in range(8):
 		for x in range(8):
@@ -63,3 +66,19 @@ func generate_position_key(board: BoardState, current_turn: ChessTypes.PieceColo
 				var c = "w" if p.color == ChessTypes.PieceColor.WHITE else "b"
 				key += c + str(p.type)
 	return key
+
+# A double push only distinguishes repetitions if it changes legal moves.
+# Keep the actual target intact for move generation and FEN.
+func _has_legal_en_passant(board: BoardState, turn: ChessTypes.PieceColor) -> bool:
+	if en_passant_target == null:
+		return false
+	var back := -1 if turn == ChessTypes.PieceColor.WHITE else 1
+	for file_offset in [-1, 1]:
+		var origin: Vector2i = en_passant_target + Vector2i(file_offset, back)
+		var pawn := board.get_piece(origin)
+		if pawn == null or pawn.color != turn or pawn.type != ChessTypes.PieceType.PAWN:
+			continue
+		for move in ChessRules.new().generate_legal_moves(board, origin, self):
+			if move.move_type == ChessMove.MoveType.EN_PASSANT:
+				return true
+	return false

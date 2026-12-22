@@ -254,6 +254,6 @@ Use `run_tests.bat` for the eleven headless scripts. Override `GODOT` with the a
 
 The board checks verify the imported mesh, four recessed corners, original materials, projection, tray framing through the orbit, right-button inspection, automatic camera return and spatial audio placement from both seats. The combat scene also checks that no active tweens or orphan nodes remain after exiting during an arrow volley. It accepts `--profile` after the argument separator to disable VSync and raise its temporary cap to 120 FPS. Check the console for errors and the final completion message. The flow tests use `.godot/test-settings.cfg` and require Stockfish.
 
-### Open chess-core issue
+### Threefold repetition
 
-The standalone repetition test exercises `GameHistory` directly. In a new `ChessGame`, calling `get_legal_moves_for_square(Vector2i(6, 0))` reduces the position-key count from one to zero. Simulation restores through `GameHistory.pop_state()`, which drops the initial key. Playing `g1f3 g8f6 f3g1 f6g8` twice consequently leaves the game ongoing at the third occurrence of the initial position. This issue predates the presentation work. The protected core is unchanged and the UI continues to use only the core's result.
+Each history snapshot stores the number of recorded positions. Restoring a simulation keeps the initial position and all committed moves, while undoing a recorded position trims only the keys added after its snapshot. Repetition keys distinguish the side to move, the pieces, castling rights and legally available en passant captures. The raw en passant target remains available for FEN. The draw tests cover repeated legal queries, rejected moves, nested restoration, two knight cycles from both sides and an absolutely pinned pawn.

@@ -6,6 +6,9 @@ func _init():
 	test_insufficient_material()
 	test_halfmove_clock()
 	test_threefold_repetition()
+	test_repetition_through_game()
+	test_nested_history()
+	test_repetition_rights()
 	
 	print("All Draw Rules tests passed successfully!")
 	quit()
@@ -118,3 +121,69 @@ func test_threefold_repetition():
 	history.record_position(board, ChessTypes.PieceColor.WHITE)
 	
 	assert(rules.is_draw_by_repetition(history) == true, "3-fold repetition detected")
+
+func test_repetition_through_game() -> void:
+	var game := ChessGame.new()
+	var cycle := [Vector2i(6, 0), Vector2i(6, 7), Vector2i(5, 2), Vector2i(5, 5)]
+	for after_pawn in [false, true]:
+		game.start_new_game()
+		assert(game._history.position_keys.size() == 1)
+		if after_pawn:
+			assert(game.try_move(Vector2i(4, 1), Vector2i(4, 3)) == ChessTypes.MoveResult.SUCCESS)
+			# No black pawn can capture e3. Black now starts the knight cycle.
+			assert(game._history.en_passant_target == Vector2i(4, 2))
+		var order := [cycle[1], cycle[0], cycle[3], cycle[2]] if after_pawn else cycle
+		var initial := game._history.position_keys.duplicate()
+		for ply in 8:
+			var from: Vector2i = order[ply % 4]
+			var to: Vector2i = order[(ply + 2) % 4]
+			var before := game._history.position_keys.duplicate()
+			game.get_legal_moves_for_square(from)
+			game.get_all_legal_moves(game.get_current_turn())
+			assert(game.try_move(from, from) == ChessTypes.MoveResult.ILLEGAL_MOVE)
+			assert(game._history.position_keys == before, "Queries and rejected moves must preserve history")
+			assert(game.try_move(from, to) == ChessTypes.MoveResult.SUCCESS)
+			assert(game._history.position_keys.size() == initial.size() + ply + 1)
+			assert(game.is_game_over() == (ply == 7), "Draw only on the third occurrence")
+		assert(game.get_game_result() == ChessTypes.GameResult.DRAW_THREEFOLD_REPETITION)
+		assert(game._history.position_keys.count(initial.back()) == 3)
+		assert(game.try_move(cycle[0], cycle[2]) == ChessTypes.MoveResult.GAME_OVER)
+
+func test_nested_history() -> void:
+	var history := GameHistory.new()
+	var board := BoardState.new()
+	board.setup_initial_position()
+	history.record_position(board, ChessTypes.PieceColor.WHITE)
+	var start := history.position_keys.duplicate()
+	history.push_state()
+	history.record_position(board, ChessTypes.PieceColor.BLACK)
+	history.push_state()
+	history.pop_state()
+	assert(history.position_keys.size() == 2)
+	history.pop_state()
+	assert(history.position_keys == start)
+
+func test_repetition_rights() -> void:
+	var history := GameHistory.new()
+	var board := BoardState.new()
+	var white := ChessTypes.PieceColor.WHITE
+	var black := ChessTypes.PieceColor.BLACK
+	for piece in [
+		ChessPiece.new(ChessTypes.PieceType.KING, white, Vector2i(4, 0)),
+		ChessPiece.new(ChessTypes.PieceType.KING, black, Vector2i(0, 7)),
+		ChessPiece.new(ChessTypes.PieceType.PAWN, white, Vector2i(4, 4)),
+		ChessPiece.new(ChessTypes.PieceType.PAWN, black, Vector2i(3, 4))
+	]:
+		board.set_piece(piece.position, piece)
+	var key := history.generate_position_key(board, white)
+	assert(history.generate_position_key(board, black) != key)
+	history.white_can_castle_kingside = false
+	assert(history.generate_position_key(board, white) != key)
+	history.white_can_castle_kingside = true
+	history.en_passant_target = Vector2i(3, 5)
+	assert(history.generate_position_key(board, white) != key, "Legal en passant changes the position")
+	var rook := ChessPiece.new(ChessTypes.PieceType.ROOK, black, Vector2i(4, 7))
+	board.set_piece(rook.position, rook)
+	var pinned := history.generate_position_key(board, white)
+	history.en_passant_target = null
+	assert(history.generate_position_key(board, white) == pinned, "Pinned pawn cannot capture en passant")
