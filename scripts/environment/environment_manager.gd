@@ -3,6 +3,10 @@ extends Node3D
 
 const CENTER := Vector3(7, 0, 7)
 const TRAY_OFFSET := 11.5
+const Fittings := preload("res://scripts/environment/hall_fittings.gd")
+
+var _lights: Array[OmniLight3D] = []
+var _elapsed := 0.0
 
 static func graveyard_slot(white: bool, index: int) -> Vector3:
 	assert(index >= 0 and index < 16)
@@ -21,7 +25,7 @@ func _material(color: Color, metal := 0.0) -> StandardMaterial3D:
 	mat.roughness = 0.88 if metal < 0.5 else 0.35
 	return mat
 
-func _place(mesh: Mesh, pos: Vector3, near_limit := 0.0) -> void:
+func _place(mesh: Mesh, pos: Vector3, near_limit := 0.0) -> MeshInstance3D:
 	var node := MeshInstance3D.new()
 	node.mesh = mesh
 	if near_limit > 0.0:
@@ -31,6 +35,7 @@ func _place(mesh: Mesh, pos: Vector3, near_limit := 0.0) -> void:
 		node.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	node.position = pos
 	add_child(node)
+	return node
 
 func _box(pos: Vector3, size: Vector3, mat: Material) -> void:
 	var box := BoxMesh.new()
@@ -48,14 +53,59 @@ func _build_room() -> void:
 	for side in [-1, 1]:
 		_box(CENTER + Vector3(0, 4, 28 * side), Vector3(54, 30, 2), hall)
 		_box(CENTER + Vector3(28 * side, 4, 0), Vector3(2, 30, 54), hall)
+	_build_gallery()
 	var pillar := CylinderMesh.new()
 	pillar.top_radius = 1.5
 	pillar.bottom_radius = 1.7
 	pillar.height = 30
 	pillar.material = stone
+	var collar := CylinderMesh.new()
+	collar.height = 0.33
+	collar.top_radius = 1.86
+	collar.bottom_radius = 1.96
+	collar.material = stone
 	for x in [-16, 30]:
 		for z in [-14, 28]:
-			_place(pillar, Vector3(x,-5,z), 24)
+			var pos := Vector3(x,-5,z)
+			_place(pillar, pos, 24)
+			for y in [-3.6, -2.4, 2.8, 3.3, 10.6]:
+				_place(collar, pos + Vector3.UP*y, 24)
+
+func _build_gallery() -> void:
+	var maker := Fittings.new()
+	var knight := maker.armour()
+	var arch := maker.arcade()
+	var glass := QuadMesh.new()
+	glass.size = Vector2(10,18)
+	var panes := ShaderMaterial.new()
+	panes.shader = preload("res://assets/shaders/lancet.gdshader")
+	glass.material = panes
+	for wall in 4:
+		var yaw := wall * PI * 0.5
+		var outward := Vector3.BACK.rotated(Vector3.UP, yaw)
+		var foot := CENTER + outward * 26 + Vector3.DOWN * 9.5
+		_place(arch, foot).rotation.y = yaw
+		var window := _place(glass, foot + Vector3.UP * 9 + outward * 0.32)
+		window.rotation.y = yaw + PI
+		window.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var moon := OmniLight3D.new()
+		moon.position = foot - outward * 3.0 + Vector3.UP * 6
+		moon.light_color = Color("88b4fc")
+		moon.light_energy = 8.0
+		moon.light_specular = 0.2
+		moon.omni_range = 13.0
+		add_child(moon)
+	for x in [-1, 1]:
+		for z in [-1, 1]:
+			var at := CENTER + Vector3(20.35 * x, -9.5, 9.25 * z)
+			var guard := _place(knight, at, 25.5)
+			guard.rotation.y = atan2(-x * 0.68, -z)
+			var lantern := OmniLight3D.new()
+			lantern.position = at + Vector3(-3*x, 9.75, -3*z)
+			lantern.omni_range = 9
+			lantern.light_color = Color("ffbe77")
+			lantern.light_energy = 5.0
+			add_child(lantern)
 
 func build_table(board_bottom: float) -> void:
 	var wood := ShaderMaterial.new()
@@ -111,14 +161,16 @@ func _turned_stem(brass: Material) -> ArrayMesh:
 func _build_candle_stands(brass: Material) -> void:
 	var stem := _turned_stem(brass)
 	var wax := _material(Color("edcb99"))
-	var fire := _material(Color("ffdc89"))
-	fire.emission_enabled = true
-	fire.emission = Color("ffae42")
-	fire.emission_energy_multiplier = 8.0
-	var flame := SphereMesh.new()
-	flame.radius = 0.085
-	flame.height = 0.4
-	flame.material = fire
+	var flame := flame_mesh()
+	var wick := CylinderMesh.new()
+	wick.top_radius = 0.019
+	wick.bottom_radius = 0.024
+	wick.height = 0.105
+	wick.material = _material(Color("331c11"))
+	var drip := SphereMesh.new()
+	drip.material = wax
+	drip.radius = 0.035
+	drip.height = 0.29
 	var candles: Array[CylinderMesh] = []
 	for height in [0.69, 1.26, 0.92]:
 		var candle := CylinderMesh.new()
@@ -134,13 +186,40 @@ func _build_candle_stands(brass: Material) -> void:
 			for i in 3:
 				var base := foot + Vector3(0.42 * (i - 1), 1.32, 0.23 if i == 1 else -0.16)
 				_place(candles[i], base + Vector3.UP * candles[i].height * 0.5, 23.0)
-				_place(flame, base + Vector3.UP * (candles[i].height + 0.19), 23.0)
+				var tip := base + Vector3.UP * candles[i].height
+				_place(wick, tip + Vector3.UP * 0.05, 23.0)
+				_place(drip, tip + Vector3(0.04 * (i - 1), -0.14, -z * 0.154), 23.0)
+				var tongue := _place(flame, tip + Vector3.UP * 0.055, 23.0)
+				tongue.scale = Vector3(0.14, 0.82, 0.14)
+				tongue.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			var glow := OmniLight3D.new()
 			glow.position = foot + Vector3.UP * 2.98
 			glow.light_color = Color("ffad56")
 			glow.light_energy = 7
 			glow.omni_range = 10
 			add_child(glow)
+			_lights.append(glow)
+
+static func flame_mesh() -> SphereMesh:
+	var flame := SphereMesh.new()
+	flame.radius = 1.0
+	flame.height = 2.0
+	flame.radial_segments = 12
+	flame.rings = 12
+	var fire := ShaderMaterial.new()
+	fire.shader = preload("res://assets/shaders/candle.gdshader")
+	flame.material = fire
+	return flame
+
+func _process(delta: float) -> void:
+	_elapsed += delta
+	for i in _lights.size():
+		var t := _elapsed + i * 1.79
+		var draft := sin(t * 3.9) + 0.44 * sin(t * 8.2 + i)
+		var flutter := sin(t * 11.7 + i) + 0.5 * sin(t * 19.9)
+		var light := _lights[i]
+		light.light_energy = 8.4 + 0.94 * draft + 0.72 * flutter
+		light.position.y = 2.89 + 0.06 * flutter
 
 func _setup_lighting() -> void:
 	var env := Environment.new()
@@ -176,7 +255,8 @@ func _setup_lighting() -> void:
 	var fill := DirectionalLight3D.new()
 	fill.rotation_degrees = Vector3(-22, 121, 0)
 	fill.light_color = Color("c1d8ff")
-	fill.light_energy = 0.9
+	fill.light_energy = 1.08
+	fill.light_specular = 1.28
 	add_child(fill)
 	for side in [-1,1]:
 		var torch := OmniLight3D.new()

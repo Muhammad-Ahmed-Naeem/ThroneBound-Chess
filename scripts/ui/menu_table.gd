@@ -96,14 +96,7 @@ func _lighting() -> void:
 	# Distant candle flames and tapered pillars sit beyond the focus plane.
 	var wax := StandardMaterial3D.new()
 	wax.albedo_color = Color("c8a775")
-	var fire := StandardMaterial3D.new()
-	fire.emission_enabled = true
-	fire.emission = Color("ff993c")
-	fire.emission_energy_multiplier = 5
-	var flame := SphereMesh.new()
-	flame.radius = 0.06
-	flame.height = 0.26
-	flame.material = fire
+	var flame := EnvironmentManager.flame_mesh()
 	for at in [Vector3(-3.1,2.54,-7.5), Vector3(3.12,2.45,-10.0), Vector3(7.8,2.65,-12.5)]:
 		_candles.append(_light(at + Vector3.UP*0.43,Color("ffa450"),4.8,6))
 		for i in 3:
@@ -114,7 +107,9 @@ func _lighting() -> void:
 			stem.height = 3.5
 			stem.material = wax
 			_prop(stem,tip - Vector3.UP*1.75)
-			_prop(flame,tip + Vector3.UP*0.13)
+			var tongue := _prop(flame, tip)
+			tongue.scale = Vector3(0.074, 0.46, 0.074)
+			tongue.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var pillar := CylinderMesh.new()
 	pillar.top_radius = 0.96
 	pillar.bottom_radius = 1.2
@@ -125,8 +120,9 @@ func _lighting() -> void:
 	for x in [-6,-1,4,9]:
 		_prop(pillar,Vector3(x,0,-14))
 
-func _prop(mesh: Mesh, at: Vector3) -> void:
+func _prop(mesh: Mesh, at: Vector3) -> MeshInstance3D:
 	var instance := MeshInstance3D.new()
 	instance.mesh = mesh
 	instance.position = at
 	add_child(instance)
+	return instance

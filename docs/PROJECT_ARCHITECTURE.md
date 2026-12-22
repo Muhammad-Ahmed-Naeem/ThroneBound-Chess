@@ -224,7 +224,7 @@ The Windows development build uses Godot 4.8 dev7 and Forward+. The project targ
 | King | 1.24 | 2.75 |
 
 - Depth-tested unshaded markers share a plane. The last move sits at 0.01 and legal moves and selection at 0.015. Each tray spans two files of eight slots with spacing 2. Its top is at Y = 0. Captures fill the inner file first.
-- `EnvironmentManager` owns the only environment, a shadowed directional key, unshadowed fill and local lights, non-volumetric fog and glow. The room includes a mahogany plinth, velvet-lined trays, turned brass candle stands and a stone hall. Eight reusable bursts share spark, dust and flare resources. The VFX controller submits particle and projectile materials under the table during startup.
+- `EnvironmentManager` owns the only environment, a shadowed directional key, unshadowed fill and local lights, non-volumetric fog and glow. The room includes a mahogany plinth, velvet-lined trays, turned brass candle stands and a stone hall. Each candle has a wick and a tapered flame. The shared shader bends the tips with a draft and per-wick flutter. Unshadowed lights vary independently at each stand. The title uses the same flame mesh. The gallery shares one batched suit of armour mesh and one pointed arch mesh across four instances each. Glazed windows, carved pillars and a woven runner frame the board. Eight reusable bursts share spark, dust and flare resources. The VFX controller submits particle and projectile materials under the table during startup.
 
 ### Match and menu state
 

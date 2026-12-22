@@ -7,12 +7,21 @@ func _ready() -> void:
 	add_child(board)
 	await get_tree().process_frame
 	_check_grid()
+	await _check_candlelight()
 	_check_pieces()
 	_check_trays()
 	await _check_camera()
 	await get_tree().process_frame
 	print("Board checks complete")
 	Soundscape.request_quit()
+
+func _check_candlelight() -> void:
+	var lights := board._env_manager._lights
+	assert(lights.size() == 4)
+	var energy := lights[0].light_energy
+	await get_tree().create_timer(0.17).timeout
+	assert(not is_equal_approx(lights[0].light_energy, energy))
+	assert(not is_equal_approx(lights[0].light_energy, lights[1].light_energy))
 
 func _check_grid() -> void:
 	var camera := get_viewport().get_camera_3d()
