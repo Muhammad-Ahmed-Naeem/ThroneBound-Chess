@@ -15,7 +15,15 @@ func _ready() -> void:
 	for bus in BUSES:
 		set_volume(bus, get_volume(bus))
 	vsync = config.get_value("display", "vsync", true)
-	set_mode(clampi(int(config.get_value("display", "mode", 0)), 0, 2))
+	# Honor the project's initial window mode until the player saves a choice.
+	var initial := Mode.WINDOWED
+	if DisplayServer.get_name() != "headless":
+		match DisplayServer.window_get_mode():
+			DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN:
+				initial = Mode.FULLSCREEN
+			DisplayServer.WINDOW_MODE_FULLSCREEN:
+				initial = Mode.BORDERLESS
+	set_mode(clampi(int(config.get_value("display", "mode", initial)), 0, 2))
 	set_vsync(vsync)
 
 func get_volume(bus: String) -> float:
@@ -35,10 +43,9 @@ func set_vsync(enabled: bool) -> void:
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if enabled else DisplayServer.VSYNC_DISABLED)
 
 func set_mode(index: int) -> void:
-	var previous := mode
 	mode = index as Mode
 	config.set_value("display", "mode", mode)
-	if DisplayServer.get_name() == "headless" or previous == mode:
+	if DisplayServer.get_name() == "headless":
 		return
 	# Use Godot's native borderless fullscreen. A manually sized borderless
 	# window can be promoted to exclusive fullscreen by the Windows driver.
@@ -47,6 +54,8 @@ func set_mode(index: int) -> void:
 		DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN,
 		DisplayServer.WINDOW_MODE_FULLSCREEN,
 	]
+	if DisplayServer.window_get_mode() == modes[mode]:
+		return
 	DisplayServer.window_set_mode(modes[mode])
 	set_vsync(vsync)
 

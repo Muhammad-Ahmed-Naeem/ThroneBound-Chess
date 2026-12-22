@@ -47,6 +47,12 @@ func _ready() -> void:
 	assert(is_equal_approx(AudioServer.get_bus_volume_db(0), linear_to_db(0.5)))
 	assert(is_equal_approx(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("SFX")), linear_to_db(0.25)))
 	settings.get_node("%VsyncCheck").button_pressed = false
+	# Reapply a saved Windowed mode after a project or OS fullscreen override.
+	if DisplayServer.get_name() != "headless":
+		Preferences.set_mode(Preferences.Mode.WINDOWED)
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+		Preferences.set_mode(Preferences.Mode.WINDOWED)
+		assert(DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_WINDOWED)
 	for mode in [1, 0, 2]:
 		settings.get_node("%WinOption").select(mode)
 		settings.get_node("%WinOption").item_selected.emit(mode)
