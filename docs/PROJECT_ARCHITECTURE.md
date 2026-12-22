@@ -224,7 +224,17 @@ The Windows development build uses Godot 4.8 dev7 and Forward+. The project targ
 | King | 1.24 | 2.75 |
 
 - Depth-tested unshaded markers share a plane. The last move sits at 0.01 and legal moves and selection at 0.015. Each tray spans two files of eight slots with spacing 2. Its top is at Y = 0. Captures fill the inner file first.
-- `EnvironmentManager` owns the only environment, a shadowed directional key, unshadowed fill and local lights, non-volumetric fog and glow. The room includes a mahogany plinth, velvet-lined trays, turned brass candle stands and a stone hall. Each candle has a wick and a tapered flame. The shared shader bends the tips with a draft and per-wick flutter. Unshadowed lights vary independently at each stand. The title uses the same flame mesh. The gallery shares one batched suit of armour mesh and one pointed arch mesh across four instances each. Glazed windows, carved pillars and a woven runner frame the board. Eight reusable bursts share spark, dust and flare resources. The VFX controller submits particle and projectile materials under the table during startup.
+- Eight reusable bursts share spark, dust and flare resources. The VFX controller submits particle and projectile materials under the table during startup.
+
+### The great hall
+
+`EnvironmentManager` owns the world environment, the table and the trays. The directional key and fill, candle pools on the table and tray lights illuminate layer 1. The room uses layer 2 and its own light masks. This keeps the original pieces and board legible when the torchlight changes. The scene retains the original exposure, ambient fill, SSAO, fog and glow.
+
+`hall_fittings.gd` builds the four walls around the table. Each gallery shares a mesh set with clustered columns, nested arch mouldings and a leaded window. The shields in front of the crossed greatswords carry the same crown motif as the folded pennants. Four static armour displays share a suit, helm and halberd. At about 9.5 units per metre each suit stands 1.8 metres tall. The floor is at −16.5 and the steps rise to a landing under the hardwood table. Scenery has no collision or picking code.
+
+Each seven-branch candelabrum shares visibility bounds with its stem and moving flames. The title scene retains its own flame material. Eight wall sconces have separate flicker phases. Only the four facing the players cast local shadows. Each corner shares a light between its two weapon racks. Stone, paving and hardwood use triplanar projections of scanned colour, normal and packed occlusion/roughness maps. Plate uses the original UV maps with a roughness adjustment to soften highlights.
+
+The six custom modules in `assets/environments/keep/` are baked assets. To edit the geometry, run `python tools/environment/build_keep.py` from the repository root with NumPy installed, then reimport in Godot. Node names identify the finish applied by the script. Players need only the exported game. See [asset sources](../licenses/ASSET_SOURCES.md) for the third-party meshes and scans.
 
 ### Match and menu state
 

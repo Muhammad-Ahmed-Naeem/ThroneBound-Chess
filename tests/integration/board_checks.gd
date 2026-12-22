@@ -7,6 +7,7 @@ func _ready() -> void:
 	add_child(board)
 	await get_tree().process_frame
 	_check_grid()
+	_check_hall()
 	await _check_candlelight()
 	_check_pieces()
 	_check_trays()
@@ -15,12 +16,37 @@ func _ready() -> void:
 	print("Board checks complete")
 	Soundscape.request_quit()
 
+func _check_hall() -> void:
+	var hall := board._env_manager.get_node("GreatHall")
+	var surface := board.get_node("PlayingSurface") as MeshInstance3D
+	var stands := hall.find_children("Armour_*", "Node3D", false, false)
+	assert(stands.size() == 4)
+	var shared := {}
+	for stand in stands:
+		for tag in ["Suit", "Helm", "Halberd"]:
+			var part := stand.find_child(tag, true, false) as MeshInstance3D
+			assert(part and part.material_override != null)
+			assert(shared.get(tag, part.mesh) == part.mesh)
+			shared[tag] = part.mesh
+
+	# No new scenery or light pools inside the playing area, even at tray height.
+	var play_area := AABB(EnvironmentManager.CENTER - Vector3(13.65,0,8.3), Vector3(27.3,3,16.6))
+	for mesh: MeshInstance3D in hall.find_children("*", "MeshInstance3D", true, false):
+		assert((mesh.layers & surface.layers) == 0)
+		assert(not play_area.intersects(mesh.global_transform * mesh.get_aabb()), str(mesh.get_path()))
+	for light: Light3D in hall.find_children("*", "Light3D", true, false):
+		assert((light.light_cull_mask & surface.layers) == 0)
+
 func _check_candlelight() -> void:
 	var lights := board._env_manager._lights
 	assert(lights.size() == 4)
+	var sconces := board._env_manager._fittings._sources
+	assert(sconces.size() == 8)
+	var torch_energy := sconces[0].light_energy
 	var energy := lights[0].light_energy
 	await get_tree().create_timer(0.17).timeout
 	assert(not is_equal_approx(lights[0].light_energy, energy))
+	assert(not is_equal_approx(sconces[0].light_energy, torch_energy))
 	assert(not is_equal_approx(lights[0].light_energy, lights[1].light_energy))
 
 func _check_grid() -> void:
