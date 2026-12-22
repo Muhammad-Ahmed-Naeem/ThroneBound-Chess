@@ -1,6 +1,8 @@
 # Godot-specific ignores
 .godot/
 
+/build/
+
 # Log files
 *.log
 
