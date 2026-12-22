@@ -43,13 +43,15 @@ func bind(button: BaseButton) -> void:
 
 func focus() -> void:
 	var now := Time.get_ticks_msec()
-	if now - _last_focus < 120 or SceneTransition.transitioning:
+	if _closing or now - _last_focus < 120 or SceneTransition.transitioning:
 		return
 	_last_focus = now
 	_focus.pitch_scale = randf_range(0.97, 1.03)
 	_focus.play()
 
 func confirm() -> void:
+	if _closing:
+		return
 	_confirm.pitch_scale = randf_range(0.97, 1.03)
 	_confirm.play()
 
@@ -61,13 +63,17 @@ func request_quit() -> void:
 	if _closing:
 		return
 	_closing = true
-	fade_out()
-	await get_tree().create_timer(0.4, true, false, true).timeout
-	get_tree().quit()
-
-func fade_out() -> void:
 	if _fade:
 		_fade.kill()
-	_fade = create_tween()
-	_fade.tween_property(_score, "volume_db", -60, 0.26)
-	_fade.tween_callback(_score.stop)
+	if _score.playing:
+		_fade = create_tween().set_ignore_time_scale(true)
+		_fade.tween_property(_score, "volume_db", -60, 0.26)
+		await _fade.finished
+	# The mixer releases the Vorbis playback asynchronously. Start the
+	# drain interval after stopping, even if a long frame delayed the fade.
+	for voice in [_score, _focus, _confirm]:
+		voice.stop()
+		voice.stream = null
+	await get_tree().process_frame
+	await get_tree().create_timer(0.20, true, false, true).timeout
+	get_tree().quit()

@@ -158,6 +158,12 @@ func _ready() -> void:
 	print("AI pause, resume, move and main menu passed")
 	_escape()
 	assert(menu.quit_confirm_panel.visible)
+	# Shutdown must finish its fade even if simulation time slows down.
+	Engine.time_scale = 0.1
+	Soundscape._score.tree_exiting.connect(func():
+		assert(Soundscape._score.stream == null and not Soundscape._score.playing)
+		print("Music playback released before shutdown")
+	)
 	menu.quit_yes_btn.pressed.emit()
 
 func _scene(expected: String) -> Node:
