@@ -4,6 +4,8 @@ extends Node3D
 const Type := ChessTypes.PieceType
 const Side := ChessTypes.PieceColor
 var _camera := Camera3D.new()
+var _environment: Environment
+var _key: OmniLight3D
 var _clock := 0.0
 var _candles: Array[OmniLight3D] = []
 var _focus := Vector3(0,1.17,0)
@@ -38,7 +40,18 @@ func _ready() -> void:
 	_camera.attributes = lens
 	get_viewport().size_changed.connect(_frame)
 	_frame()
+	Preferences.quality_changed.connect(_apply_quality)
+	_apply_quality()
 	_process(0)
+
+func _apply_quality() -> void:
+	var high := Preferences.quality == Preferences.Quality.HIGH
+	var performance := Preferences.quality == Preferences.Quality.PERFORMANCE
+	_camera.attributes.dof_blur_far_enabled = high
+	_camera.attributes.dof_blur_near_enabled = high
+	_environment.ssao_enabled = high
+	_environment.glow_enabled = not performance
+	_key.shadow_enabled = not performance
 
 func _place(type: ChessTypes.PieceType, color: ChessTypes.PieceColor, at: Vector2) -> void:
 	var model := PieceController.new()
@@ -84,10 +97,11 @@ func _lighting() -> void:
 	env.ssao_enabled = true
 	env.ssao_radius = 0.55
 	env.ssao_intensity = 2.0
+	_environment = env
 	world.environment = env
 	add_child(world)
 	var key := _light(Vector3(-1.6,4.4,3.25),Color("ffdfad"),8.5,11)
-	key.shadow_enabled = true
+	_key = key
 	key.light_size = 0.45
 	_light(Vector3(4.55,4.3,-2.5),Color("9dcafa"),20,11)
 	_light(Vector3(1.6,3.3,-4.0),Color("ffbd67"),7,8)

@@ -13,7 +13,7 @@ var _config := GameConfiguration.new()
 
 func _ready() -> void:
 	MenuStyle.headline(%Heading)
-	for label in [%ColorLabel, %DifficultyLabel, %LocalHint, %First]:
+	for label in [%ColorLabel, %DifficultyLabel, %LocalHint, %First, %EngineHint]:
 		MenuStyle.caption(label)
 	%Camera.add_theme_color_override("font_color", Color("d5c5ab"))
 	%Camera.add_theme_font_size_override("font_size", 16)
@@ -27,6 +27,9 @@ func _ready() -> void:
 		MenuStyle.option(option)
 	MenuStyle.button(back_btn)
 	MenuStyle.button(start_btn, true)
+	var computer_available := not StockfishEngine.executable_path().is_empty()
+	ai_btn.disabled = not computer_available
+	%EngineHint.visible = not computer_available
 	_select_mode(false)
 	for action in [local_btn, ai_btn, color_options, diff_options, start_btn, back_btn]:
 		Soundscape.bind(action)

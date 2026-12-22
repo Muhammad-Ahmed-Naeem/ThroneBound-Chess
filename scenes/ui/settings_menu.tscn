@@ -107,6 +107,20 @@ custom_minimum_size = Vector2(0, 52)
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 19
 
+[node name="Quality" type="HBoxContainer" parent="Center/Panel/Content"]
+theme_override_constants/separation = 16
+
+[node name="QualityLabel" type="Label" parent="Center/Panel/Content/Quality"]
+unique_name_in_owner = true
+text = "Graphics"
+custom_minimum_size = Vector2(232, 0)
+
+[node name="QualityOption" type="OptionButton" parent="Center/Panel/Content/Quality"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 52)
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 19
+
 [node name="Sync" type="HBoxContainer" parent="Center/Panel/Content"]
 theme_override_constants/separation = 16
 

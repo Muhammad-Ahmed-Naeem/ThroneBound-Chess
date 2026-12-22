@@ -12,18 +12,22 @@ var _thread: Thread
 var _running: bool = false
 var _is_ready: bool = false
 
+static func executable_path() -> String:
+	var executable := "stockfish.exe" if OS.get_name() == "Windows" else "stockfish"
+	var development_path := ProjectSettings.globalize_path("res://assets/bin/stockfish/" + executable)
+	var install_path := OS.get_executable_path().get_base_dir().path_join("stockfish").path_join(executable)
+	for candidate in [development_path, install_path]:
+		if FileAccess.file_exists(candidate):
+			return candidate
+	return ""
+
 func start_engine() -> bool:
-	var os_name = OS.get_name()
-	var exe_name = "stockfish.exe" if os_name == "Windows" else "stockfish"
-	var path = "res://assets/bin/stockfish/" + exe_name
-	var global_path = ProjectSettings.globalize_path(path)
-	
-	if not FileAccess.file_exists(global_path):
-		var msg = "Stockfish executable not found at: " + global_path
-		printerr(msg)
-		engine_error.emit(msg)
+	var global_path := executable_path()
+	if global_path.is_empty():
+		var message := "Stockfish executable is missing. See the README for installation."
+		engine_error.emit(message)
 		return false
-		
+
 	var result = OS.execute_with_pipe(global_path, [])
 	if result.is_empty() or not result.has("stdio"):
 		var msg = "Failed to start Stockfish process."

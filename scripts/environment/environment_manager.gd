@@ -7,6 +7,12 @@ const Fittings := preload("res://scripts/environment/hall_fittings.gd")
 
 var _lights: Array[OmniLight3D] = []
 var _elapsed := 0.0
+var _environment: Environment
+var _board_key: DirectionalLight3D
+const STAND_X := 14.26
+const STAND_Z := 10.75
+const STAND_LENGTH := 7.0
+const DAIS_Y := -9.475
 
 static func graveyard_slot(white: bool, index: int) -> Vector3:
 	assert(index >= 0 and index < 16)
@@ -19,6 +25,16 @@ func _ready() -> void:
 	_fittings = Fittings.new(flame_mesh())
 	_fittings.build(self, CENTER)
 	_setup_lighting()
+	Preferences.quality_changed.connect(_apply_quality)
+	_apply_quality()
+
+func _apply_quality() -> void:
+	var high := Preferences.quality == Preferences.Quality.HIGH
+	var performance := Preferences.quality == Preferences.Quality.PERFORMANCE
+	_environment.ssao_enabled = high
+	_environment.glow_enabled = not performance
+	_board_key.directional_shadow_max_distance = 52.0 if high else 38.0
+	_fittings.set_shadows(high)
 
 func _material(color: Color, metal := 0.0) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
@@ -73,8 +89,8 @@ func build_table(board_bottom: float) -> void:
 # A turned brass stem, foot and drip pan share one surface across all four stands.
 func _turned_stem(brass: Material) -> ArrayMesh:
 	var profile := [
-		Vector2(.65,-6.96), Vector2(.65,-6.77), Vector2(.61,-6.72),
-		Vector2(.59,-6.54), Vector2(.52,-6.38), Vector2(.47,-6.27),
+		Vector2(.85,-STAND_LENGTH), Vector2(.85,-6.81), Vector2(.79,-6.75),
+		Vector2(.72,-6.60), Vector2(.61,-6.46), Vector2(.47,-6.27),
 		Vector2(.47,-6.09), Vector2(.36,-6.06), Vector2(.25,-1.35),
 		Vector2(.42,-1.27), Vector2(.43,-1.15), Vector2(.29,-1.10),
 		Vector2(.39,-.86), Vector2(.39,-.74), Vector2(.31,-.6),
@@ -99,7 +115,7 @@ func _build_candle_stands(brass: Material) -> void:
 	var stem := _turned_stem(brass)
 	for x in [-1,1]:
 		for z in [-1,1]:
-			var foot := CENTER + Vector3(x * 14.6, -2.54, z * 10.75)
+			var foot := CENTER + Vector3(x * STAND_X, DAIS_Y + STAND_LENGTH - 0.012, z * STAND_Z)
 			_fittings.candelabrum(self, _place(stem, foot))
 			var glow := OmniLight3D.new()
 			glow.light_cull_mask = 1
@@ -130,7 +146,7 @@ func _process(delta: float) -> void:
 		var flutter := sin(t * 11.7 + i) + 0.5 * sin(t * 19.9)
 		var light := _lights[i]
 		light.light_energy = 8.4 + 0.94 * draft + 0.72 * flutter
-		light.position.y = 2.89 + 0.06 * flutter
+		light.position.y = DAIS_Y + STAND_LENGTH + 5.52 + 0.06 * flutter
 
 func _setup_lighting() -> void:
 	var env := Environment.new()
@@ -150,10 +166,12 @@ func _setup_lighting() -> void:
 	env.tonemap_exposure = 0.92
 	env.glow_intensity = 0.82
 	var world := WorldEnvironment.new()
+	_environment = env
 	world.environment = env
 	add_child(world)
 
 	var key := DirectionalLight3D.new()
+	_board_key = key
 	key.light_cull_mask = 1
 	key.light_color = Color("fff2d7")
 	key.light_energy = 0.97

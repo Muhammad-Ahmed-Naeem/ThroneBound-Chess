@@ -10,6 +10,7 @@ const HERALDRY := preload("res://assets/shaders/heraldry.gdshader")
 const FLOOR_Y := -16.5
 var _finishes := {}
 var _scenes := {}
+var _shadow_sources: Array[OmniLight3D] = []
 var _sources: Array[OmniLight3D] = []
 var _flame: Mesh
 var _torch: ShaderMaterial
@@ -141,7 +142,8 @@ func _sconce(parent: Node3D, pos: Vector3, casts_shadows: bool) -> void:
 	_fire(parent, pos + Vector3.UP*.39, 2.53)
 	var light := _light(parent, pos + Vector3.UP*1.70, TORCH_POWER, 15.5, "ff994c")
 	light.light_size = .63
-	light.shadow_enabled = casts_shadows
+	if casts_shadows:
+		_shadow_sources.append(light)
 	light.shadow_caster_mask = HALL
 	light.shadow_blur = 1.2
 	_sources.append(light)
@@ -212,12 +214,16 @@ func candelabrum(parent: Node3D, stem: MeshInstance3D) -> void:
 
 	# Give all parts the same bounds so a turn never leaves a burning wick
 	# suspended in front of the camera after the holder has faded away.
-	var bounds := AABB(stem.position - Vector3(1.5,6.96,1.5), Vector3(3,14,3))
+	var bounds := AABB(stem.position - Vector3(1.5,7.0,1.5), Vector3(3,14,3))
 	for part in assembly:
 		part.custom_aabb = part.global_transform.affine_inverse() * (parent.global_transform * bounds)
 		part.visibility_range_begin = 27.0
 		part.visibility_range_begin_margin = 1.0
 		part.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+
+func set_shadows(enabled: bool) -> void:
+	for light in _shadow_sources:
+		light.shadow_enabled = enabled
 
 func flicker(delta: float) -> void:
 	_time += delta

@@ -205,7 +205,7 @@ See `licenses/ASSET_SOURCES.md` for asset credits and `licenses/STOCKFISH_LICENS
 
 ## 19. Godot 4.8 presentation and lifecycle
 
-The Windows development build uses Godot 4.8 dev7 and Forward+. The project targets 60 FPS. Timings vary by hardware and display synchronization.
+The Windows development build uses Godot 4.8 dev7 and Forward+. The project targets 60 FPS. Balanced is the default graphics preset. It renders 3D at 85% resolution with FSR upscaling and uses the board's directional shadow. Performance drops the 3D scale to 67% and disables glow. High restores native-resolution 3D, 2× MSAA, ambient occlusion, depth of field on the title and local torch shadows. The UI stays at the viewport's resolution across all presets.
 
 ### Coordinates and materials
 
@@ -240,7 +240,7 @@ The six custom modules in `assets/environments/keep/` are baked assets. To edit 
 
 The move signal supplies the authoritative piece references. BoardView updates their old keys in one pass. Capture completion waits for both the attacker's settle and the defender's tray landing. Restart removes piece nodes with their bound tweens, cancels the camera turn and pending AI delay, stops audio and clears pooled effects. Stockfish starts only for VS AI. A stopped UCI search must return its bestmove before another request begins.
 
-The Preferences autoload applies Master, Music, SFX, window mode and VSync at startup. The menu previews changes immediately and saves to `user://settings.cfg` on Back, Escape or window close. Fullscreen uses exclusive mode. Borderless uses Godot's native fullscreen mode. Pause owns its settings overlay. Escape closes the topmost overlay, and canceling promotion leaves the position unchanged.
+The Preferences autoload applies Master, Music, SFX, window mode, graphics quality and VSync at startup. The menu previews changes immediately and saves to `user://settings.cfg` on Back, Escape or window close. Fullscreen uses exclusive mode. Borderless uses Godot's native fullscreen mode. Pause owns its settings overlay. Escape closes the topmost overlay, and canceling promotion leaves the position unchanged.
 
 ### Title scene and audio
 

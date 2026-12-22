@@ -51,6 +51,13 @@ size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 19
 text = "Computer"
 
+[node name="EngineHint" type="Label" parent="Center/Panel/Content"]
+unique_name_in_owner = true
+visible = false
+text = "Install Stockfish to play against the computer."
+horizontal_alignment = 1
+autowrap_mode = 3
+
 [node name="Local" type="VBoxContainer" parent="Center/Panel/Content"]
 theme_override_constants/separation = 16
 unique_name_in_owner = true

@@ -15,13 +15,19 @@ func _ready() -> void:
 		add_child(backdrop)
 		move_child(backdrop, 0)
 	MenuStyle.headline(%Heading)
-	for label in [%MasterLabel, %MusicLabel, %SFXLabel, %WindowLabel, %SyncLabel]:
+	for label in [%MasterLabel, %MusicLabel, %SFXLabel, %WindowLabel, %QualityLabel, %SyncLabel]:
 		MenuStyle.caption(label)
 	MenuStyle.option(%WinOption)
 	for mode in ["Windowed", "Fullscreen", "Borderless"]:
 		%WinOption.add_item(mode)
 	%WinOption.select(Preferences.mode)
 	%WinOption.item_selected.connect(Preferences.set_mode)
+	MenuStyle.option(%QualityOption)
+	for preset in ["Performance", "Balanced", "High"]:
+		%QualityOption.add_item(preset)
+	%QualityOption.select(Preferences.quality)
+	%QualityOption.item_selected.connect(Preferences.set_quality)
+	%QualityOption.tooltip_text = "Performance reduces rendering load. High restores cinematic lighting and anti-aliasing."
 	MenuStyle.button(%VsyncCheck)
 	%VsyncCheck.set_pressed_no_signal(Preferences.vsync)
 	%VsyncCheck.text = "On" if Preferences.vsync else "Off"
@@ -30,7 +36,7 @@ func _ready() -> void:
 		%VsyncCheck.text = "On" if enabled else "Off"
 	)
 	MenuStyle.button(%BackBtn)
-	for button in [%WinOption, %VsyncCheck, %BackBtn]:
+	for button in [%WinOption, %QualityOption, %VsyncCheck, %BackBtn]:
 		Soundscape.bind(button)
 	%BackBtn.pressed.connect(_back)
 	var sliders := [%MasterSlider, %MusicSlider, %SFXSlider]

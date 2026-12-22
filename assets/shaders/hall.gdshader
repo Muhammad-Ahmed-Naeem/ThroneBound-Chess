@@ -48,7 +48,9 @@ void fragment() {
 		vec2 d = abs(local.xz);
 		float edge = max(d.x-13.0,d.y-8.5);
 		float foot = length(d-vec2(12.0,8.0));
-		float occlusion = (.43+.57*smoothstep(-1.5,2.0,edge))*smoothstep(.3,1.88,foot);
+		float pedestal = length(d-vec2(14.26,10.75));
+		float contact = mix(.22, 1.0, smoothstep(.71, 1.48, pedestal));
+		float occlusion = (.43+.57*smoothstep(-1.5,2.0,edge))*smoothstep(.3,1.88,foot)*contact;
 		ALBEDO *= mix(1.0,occlusion,smoothstep(-10.0,-9.55,altitude));
 	}
 	AO_LIGHT_AFFECT = 0.5;

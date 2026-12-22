@@ -34,6 +34,8 @@ func _ready() -> void:
 		assert(settings.get_node("%SFXSlider").value == 0.25)
 		assert(not settings.get_node("%VsyncCheck").button_pressed)
 		assert(settings.get_node("%WinOption").selected == Preferences.Mode.BORDERLESS)
+		assert(settings.get_node("%QualityOption").selected == Preferences.Quality.PERFORMANCE)
+		assert(is_equal_approx(get_viewport().scaling_3d_scale, 0.67))
 		if DisplayServer.get_name() != "headless":
 			assert(DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN)
 			assert(DisplayServer.window_get_vsync_mode() == DisplayServer.VSYNC_DISABLED)
@@ -62,6 +64,11 @@ func _ready() -> void:
 				DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN, DisplayServer.WINDOW_MODE_FULLSCREEN]
 			assert(DisplayServer.window_get_mode() == expected[mode])
 			assert(DisplayServer.window_get_vsync_mode() == DisplayServer.VSYNC_DISABLED)
+	var graphics := settings.get_node("%QualityOption") as OptionButton
+	for preset in [Preferences.Quality.HIGH, Preferences.Quality.BALANCED, Preferences.Quality.PERFORMANCE]:
+		graphics.select(preset)
+		graphics.item_selected.emit(preset)
+		assert(is_equal_approx(get_viewport().scaling_3d_scale, Preferences.SCALES[preset]))
 	settings.get_node("%BackBtn").pressed.emit()
 	menu = await _scene("MainMenu")
 	menu.play_btn.pressed.emit()
