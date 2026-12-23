@@ -2,7 +2,7 @@
 
 A cinematic 3D chess game set in a candlelit medieval keep. Play across an ivory-and-ebony board, watch captures unfold on the table, and inspect the room from the seat of either player.
 
-![The chess table in the candlelit great hall](docs/media/screenshots/great-hall.jpg)
+![ThroneBound Chess cover art, developed by SkyVault Studios](docs/media/cover/thronebound-chess-cover.jpg)
 
 ## Play
 
@@ -20,14 +20,12 @@ Click a piece and a highlighted square to move. Hold the **right mouse button** 
 
 For a Windows build, install the matching [Godot export templates](https://docs.godotengine.org/en/latest/tutorials/export/exporting_projects.html) and use the **Windows Desktop** preset under **Project → Export**. Create the `build` directory before exporting to the preset path. To enable computer play in the exported game, place `stockfish/stockfish.exe` next to the game executable. Stockfish runs as a separate process under GPLv3. See [Stockfish licensing](licenses/STOCKFISH_LICENSE.md).
 
-## Screenshots and video
+## Screenshots
 
 | Main menu | Local match |
 | --- | --- |
 | ![Thronebound Chess main menu](docs/media/screenshots/main-menu.jpg) | ![Opening position in a local match](docs/media/screenshots/match.jpg) |
 | ![Match setup with Stockfish options](docs/media/screenshots/match-setup.jpg) | ![The board and the surrounding knight armour displays](docs/media/screenshots/side-view.jpg) |
-
-[Gameplay teaser · 27s · 16:9](docs/media/thronebound-chess-teaser.mp4) · [Social reel · 15s · 9:16](docs/media/thronebound-chess-reel.mp4) · [Full-resolution screenshot gallery](docs/media/screenshots/)
 
 ## Development
 

@@ -3,6 +3,9 @@
 
 /build/
 
+# Local promotional video exports
+/docs/media/*.mp4
+
 # Log files
 *.log
 
