@@ -14,3 +14,8 @@
 
 # Third-party binaries
 assets/bin/stockfish/stockfish*
+
+# Release and installer outputs
+/release/
+/installer/out/
+/installer/stage/

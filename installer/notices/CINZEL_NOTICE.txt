@@ -1,0 +1,9 @@
+Cinzel Font Notice
+==================
+
+Extracted from assets/fonts/Cinzel.ttf:
+- Family: Cinzel (Regular)
+- Designer: Natanael Gama
+- Copyright: Copyright 2020 The Cinzel Project Authors (https://github.com/NDISCOVER/Cinzel)
+- License: SIL Open Font License, Version 1.1
+- License URL: https://scripts.sil.org/OFL
