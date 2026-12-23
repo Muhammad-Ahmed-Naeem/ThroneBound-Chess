@@ -2,7 +2,7 @@
 
 Official Windows x64 release of **ThroneBound Chess**, developed by **SkyVault Studios**.
 
-A cinematic 3D chess game set in a candlelit medieval keep, featuring alternating local two-player play, capture choreography, royal chamber music, and scalable graphics presets (`Performance`, `Balanced`, and `High`).
+A cinematic 3D chess game set in a candlelit medieval keep, featuring **local two-player** mode, **Computer** mode powered by **Stockfish 16.1** (three difficulty levels: Easy, Medium, Hard), capture choreography, royal chamber music, and scalable graphics presets (`Performance`, `Balanced`, and `High`).
 
 ## Download & Install
 
@@ -19,21 +19,18 @@ The installer is self-contained and offline.
 ## System Requirements
 
 - **OS & Architecture:** Windows 10 / 11 x64 (`x64compatible`; runs on Windows 11 Arm64 under x64 emulation).
+- **CPU:** Any 64-bit x86-64 processor (SSE2 baseline — the bundled Stockfish 16.1 binary does **not** require AVX2 or BMI2).
 - **Graphics:** Exported with **Godot 4.8 dev7** using the **Forward+** renderer (requires a Vulkan-compatible GPU/driver; **Balanced** is the default preset at 85% 3D render scale with FSR upscaling).
 
-## Game Modes & Optional Stockfish Setup
+## Included Chess Engine (Stockfish 16.1)
 
-This installer includes **local two-player mode**. **Stockfish is not bundled** with this release. In-game **Computer** mode remains disabled with the prompt *"Install Stockfish to play against the computer."* until you add it yourself.
+**Computer** mode works out of the box with no extra setup.
 
-To enable optional Computer mode after installing:
-
-1. Download a CPU-compatible Windows binary from [Stockfish](https://stockfishchess.org/download/).
-2. Create a `stockfish` folder next to `Thronebound Chess.exe` in your install directory (by default `%LOCALAPPDATA%\Programs\ThroneBound Chess\stockfish\`).
-3. Place the executable there and name it `stockfish.exe`.
-4. Restart ThroneBound Chess.
-
-Stockfish runs as a separate process over UCI under GPLv3. See `licenses\STOCKFISH_LICENSE.md` in the installation folder for details.
+- **Bundled Engine:** Official **Stockfish 16.1** (`stockfish-windows-x86-64.zip`, baseline `x86-64` SSE2) installed as a separate executable at `stockfish\stockfish.exe`.
+- **Architecture:** ThroneBound Chess communicates with Stockfish strictly at arm's length over standard input/output pipes (UCI protocol).
+- **Licensing & Source Code (GPLv3):** The full GPLv3 license text (`Copying.txt` / `licenses\STOCKFISH_GPLv3.txt`), `AUTHORS.txt`, source provenance (`licenses\STOCKFISH_SOURCE.txt`), and Stockfish's `src\` directory are installed alongside the binary. Matching upstream source code and embedded NNUE network references are also available from the official [Stockfish `sf_16.1` release](https://github.com/official-stockfish/Stockfish/releases/tag/sf_16.1).
+- Advanced players may replace `stockfish\stockfish.exe` with a CPU-tuned Stockfish build (such as AVX2/BMI2) for faster analysis.
 
 ## Signing Status
 
-This installer and the game executable are **unsigned**. Windows SmartScreen may display an *"Unknown publisher"* warning when launching the installer for the first time. Verify the checksum in `SHA256SUMS.txt` before running.
+This installer and its executables are **unsigned**. Windows SmartScreen may display an *"Unknown publisher"* warning when launching the installer for the first time. Verify the checksum in `SHA256SUMS.txt` before running.

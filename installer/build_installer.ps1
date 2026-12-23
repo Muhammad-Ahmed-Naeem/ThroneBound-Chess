@@ -1,12 +1,13 @@
 <#
 .SYNOPSIS
-    Builds the ThroneBound Chess Windows x64 release executable, Inno Setup installer, and SHA256SUMS.txt.
+    Builds the ThroneBound Chess Windows x64 release executable, Inno Setup installer (with bundled Stockfish 16.1 x86-64), and SHA256SUMS.txt.
 
 .DESCRIPTION
-    1. Exports the Godot Windows Desktop release using the matching Godot 4.8-dev7 console executable.
-    2. Regenerates multi-DPI installer wizard artwork from project branding assets.
-    3. Compiles installer/ThroneBoundChess.iss with Inno Setup 6.
-    4. Writes release/SHA256SUMS.txt and copies installer/RELEASE_NOTES.md to release/.
+    1. Exports the Godot Windows Desktop release using the matching Godot 4.8-dev7 console executable (unless -SkipExport is specified).
+    2. Downloads and SHA-256 verifies official Stockfish 16.1 x86-64 (SSE2 baseline) and extracts the executable, GPLv3 license, authors, and src\ into installer\stage\stockfish\.
+    3. Regenerates multi-DPI installer wizard artwork from project branding assets.
+    4. Compiles installer/ThroneBoundChess.iss with Inno Setup 6.
+    5. Writes release/SHA256SUMS.txt and copies installer/RELEASE_NOTES.md to release/.
 
 .PARAMETER Version
     Release version string (default: 1.0.0). Keep consistent with export_presets.cfg.
@@ -31,10 +32,18 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
+$StockfishUrl = "https://github.com/official-stockfish/Stockfish/releases/download/sf_16.1/stockfish-windows-x86-64.zip"
+$StockfishZipSha256 = "f9a2fa3f7a47b64367927f207e15f0642955da4c36a3f0b04940b93da1a679b5"
+$StockfishExeSha256 = "e384c82c3b016a29273f927b7b58c2ef5ac90222414d0b6c5c237dd85850baa2"
+
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $BuildDir = Join-Path $RepoRoot "build"
 $GameExe = Join-Path $BuildDir "Thronebound Chess.exe"
 $ReleaseDir = Join-Path $RepoRoot "release"
+$StageRoot = Join-Path $PSScriptRoot "stage"
+$StockfishZip = Join-Path $StageRoot "stockfish-download\stockfish-windows-x86-64.zip"
+$StockfishStage = Join-Path $StageRoot "stockfish"
+$StockfishExe = Join-Path $StockfishStage "stockfish.exe"
 $IssPath = Join-Path $PSScriptRoot "ThroneBoundChess.iss"
 $InstallerName = "ThroneBound-Chess-Setup-$Version-win-x64.exe"
 $InstallerPath = Join-Path $ReleaseDir $InstallerName
@@ -63,6 +72,70 @@ if (-not (Test-Path $GameExe)) {
     throw "Exported executable not found: $GameExe"
 }
 
+# Stage & verify official Stockfish 16.1 x86-64 (SSE2 baseline) if missing or mismatched.
+$needsStockfish = $true
+if ((Test-Path $StockfishExe) -and (Test-Path (Join-Path $StockfishStage "Copying.txt")) -and (Test-Path (Join-Path $StockfishStage "src\Makefile"))) {
+    $currentSfHash = (Get-FileHash -Path $StockfishExe -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($currentSfHash -eq $StockfishExeSha256) {
+        $needsStockfish = $false
+    }
+}
+
+if ($needsStockfish) {
+    New-Item -ItemType Directory -Force -Path (Split-Path $StockfishZip -Parent) | Out-Null
+    if (-not (Test-Path $StockfishZip) -or ((Get-FileHash -Path $StockfishZip -Algorithm SHA256).Hash.ToLowerInvariant() -ne $StockfishZipSha256)) {
+        Write-Host "Downloading official Stockfish 16.1 x86-64 ..."
+        & curl.exe -L --retry 3 -o $StockfishZip $StockfishUrl
+        if ($LASTEXITCODE -ne 0) {
+            throw "Failed to download Stockfish 16.1 archive."
+        }
+    }
+    $zipHash = (Get-FileHash -Path $StockfishZip -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($zipHash -ne $StockfishZipSha256) {
+        throw "Stockfish zip SHA-256 mismatch! Expected $StockfishZipSha256, got $zipHash"
+    }
+
+    if (Test-Path $StockfishStage) {
+        Remove-Item -Recurse -Force $StockfishStage
+    }
+    New-Item -ItemType Directory -Force -Path $StockfishStage | Out-Null
+
+    Write-Host "Extracting Stockfish 16.1 executable, GPLv3 notices, and src/ ..."
+    $pyExtract = @"
+import os, zipfile
+zip_path = r'$StockfishZip'
+out_dir = r'$StockfishStage'
+members = {
+    'stockfish/stockfish-windows-x86-64.exe': 'stockfish.exe',
+    'stockfish/Copying.txt': 'Copying.txt',
+    'stockfish/AUTHORS': 'AUTHORS.txt',
+    'stockfish/Top CPU Contributors.txt': 'Top CPU Contributors.txt',
+    'stockfish/README.md': 'README.md',
+}
+with zipfile.ZipFile(zip_path) as z:
+    for src_name, dst_name in members.items():
+        with z.open(src_name) as s, open(os.path.join(out_dir, dst_name), 'wb') as f:
+            f.write(s.read())
+    for info in z.infolist():
+        if info.filename.startswith('stockfish/src/') and not info.is_dir():
+            rel = info.filename[len('stockfish/'):]
+            dst = os.path.join(out_dir, rel)
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            with z.open(info) as s, open(dst, 'wb') as f:
+                f.write(s.read())
+"@
+    & python -c $pyExtract
+    if ($LASTEXITCODE -ne 0) {
+        throw "Failed to extract Stockfish 16.1 archive."
+    }
+
+    $exeHash = (Get-FileHash -Path $StockfishExe -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($exeHash -ne $StockfishExeSha256) {
+        throw "Stockfish executable SHA-256 mismatch! Expected $StockfishExeSha256, got $exeHash"
+    }
+}
+Write-Host "Stockfish 16.1 x86-64 verified: $StockfishExe"
+
 Write-Host "Generating installer wizard artwork ..."
 & python (Join-Path $PSScriptRoot "build_wizard_art.py")
 if ($LASTEXITCODE -ne 0) {
@@ -89,7 +162,7 @@ if ([string]::IsNullOrWhiteSpace($IsccExe) -or -not (Test-Path $IsccExe)) {
 New-Item -ItemType Directory -Force -Path $ReleaseDir | Out-Null
 
 Write-Host "Compiling installer with $IsccExe ..."
-& $IsccExe "/DMyAppVersion=$Version" "/DPayloadDir=$BuildDir" $IssPath
+& $IsccExe "/DMyAppVersion=$Version" "/DPayloadDir=$BuildDir" "/DStockfishDir=$StockfishStage" $IssPath
 if ($LASTEXITCODE -ne 0) {
     throw "Inno Setup compilation failed with exit code $LASTEXITCODE."
 }

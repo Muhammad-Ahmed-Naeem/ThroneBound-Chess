@@ -1,5 +1,5 @@
 ; ThroneBound Chess - Official Windows x64 Installer (Inno Setup 6.7+)
-; Built by SkyVault Studios. Self-contained and offline; Stockfish is NOT bundled.
+; Built by SkyVault Studios. Self-contained and offline; bundles Stockfish 16.1 (x86-64, GPLv3) as a separate executable.
 
 #ifndef MyAppVersion
   #define MyAppVersion "1.0.0"
@@ -7,6 +7,10 @@
 
 #ifndef PayloadDir
   #define PayloadDir "..\build"
+#endif
+
+#ifndef StockfishDir
+  #define StockfishDir "stage\stockfish"
 #endif
 
 #define MyAppName "ThroneBound Chess"
@@ -81,7 +85,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Messages]
 WelcomeLabel1=Welcome to {#MyAppName}
-WelcomeLabel2=This installs {#MyAppName} {#MyAppVersion} by {#MyAppPublisher} on your computer.%n%nIncludes local two-player mode. Setup is self-contained and offline. Optional Stockfish setup notes are included in the licenses folder.%n%nClick Next to continue.
+WelcomeLabel2=This installs {#MyAppName} {#MyAppVersion} by {#MyAppPublisher} on your computer.%n%nIncludes local two-player mode and Computer mode powered by Stockfish 16.1 (separate GPLv3 executable). Setup is self-contained and offline.%n%nClick Next to continue.
 FinishedHeadingLabel={#MyAppName} is ready
 FinishedLabelNoIcons={#MyAppName} has been installed.
 FinishedLabel={#MyAppName} has been installed. Click Finish to close Setup.
@@ -93,9 +97,19 @@ Name: "desktopicon"; Description: "Create a &desktop shortcut"; GroupDescription
 ; Game executable (exported with embedded PCK, version info, and gold knight icon).
 Source: "{#PayloadDir}\{#GameExeName}"; DestDir: "{app}"; Flags: ignoreversion
 
+; Bundled Stockfish 16.1 (x86-64 SSE2) as an independent separate executable (GPLv3) + corresponding source.
+Source: "{#StockfishDir}\stockfish.exe"; DestDir: "{app}\stockfish"; Flags: ignoreversion
+Source: "{#StockfishDir}\Copying.txt"; DestDir: "{app}\stockfish"; Flags: ignoreversion
+Source: "{#StockfishDir}\AUTHORS.txt"; DestDir: "{app}\stockfish"; Flags: ignoreversion
+Source: "{#StockfishDir}\Top CPU Contributors.txt"; DestDir: "{app}\stockfish"; Flags: ignoreversion
+Source: "{#StockfishDir}\README.md"; DestDir: "{app}\stockfish"; Flags: ignoreversion
+Source: "{#StockfishDir}\src\*"; DestDir: "{app}\stockfish\src"; Flags: ignoreversion recursesubdirs createallsubdirs
+
 ; Preserve required attribution and third-party notices.
 Source: "..\licenses\ASSET_SOURCES.md"; DestDir: "{app}\licenses"; Flags: ignoreversion
 Source: "..\licenses\STOCKFISH_LICENSE.md"; DestDir: "{app}\licenses"; Flags: ignoreversion
+Source: "{#StockfishDir}\Copying.txt"; DestDir: "{app}\licenses"; DestName: "STOCKFISH_GPLv3.txt"; Flags: ignoreversion
+Source: "notices\STOCKFISH_SOURCE.txt"; DestDir: "{app}\licenses"; Flags: ignoreversion
 Source: "..\assets\models\pieces\license.txt"; DestDir: "{app}\licenses"; DestName: "CHESS_SET_LICENSE.txt"; Flags: ignoreversion
 Source: "notices\GODOT_LICENSE.txt"; DestDir: "{app}\licenses"; Flags: ignoreversion
 Source: "notices\CINZEL_NOTICE.txt"; DestDir: "{app}\licenses"; Flags: ignoreversion

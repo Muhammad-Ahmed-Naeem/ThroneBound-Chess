@@ -1,0 +1,44 @@
+Stockfish 16.1 Bundled Engine Notice & Source Information
+========================================================
+
+ThroneBound Chess bundles Stockfish as a completely separate executable
+(`stockfish\stockfish.exe`) communicated with strictly at arm's length via
+the Universal Chess Interface (UCI) over standard input/output pipes.
+ThroneBound Chess itself is NOT linked to or derived from Stockfish.
+
+Bundled Binary Provenance
+-------------------------
+- Engine: Stockfish 16.1
+- Release Tag: sf_16.1 (published 2024-02-24)
+- Architecture: x86-64 (64-bit SSE2 baseline for broad CPU compatibility)
+- Compiler: g++ (GNUC) 13.2.0 on MinGW64
+- Official Archive: stockfish-windows-x86-64.zip
+- Official Archive URL:
+  https://github.com/official-stockfish/Stockfish/releases/download/sf_16.1/stockfish-windows-x86-64.zip
+- Official Archive SHA-256:
+  f9a2fa3f7a47b64367927f207e15f0642955da4c36a3f0b04940b93da1a679b5
+- Bundled Executable: stockfish\stockfish.exe
+- Bundled Executable SHA-256:
+  e384c82c3b016a29273f927b7b58c2ef5ac90222414d0b6c5c237dd85850baa2
+- License: GNU General Public License v3.0 (GPLv3)
+  Full license text: stockfish\Copying.txt and licenses\STOCKFISH_GPLv3.txt
+- Authors: stockfish\AUTHORS.txt
+- Top CPU Contributors: stockfish\Top CPU Contributors.txt
+
+Corresponding Source Code
+-------------------------
+- Stockfish 16.1 C++ source files are bundled directly in: stockfish\src\
+- Official Release Page:
+  https://github.com/official-stockfish/Stockfish/releases/tag/sf_16.1
+- Official Source Tree (tag sf_16.1):
+  https://github.com/official-stockfish/Stockfish/tree/sf_16.1
+- Embedded NNUE evaluation networks referenced in stockfish\src\evaluate.h:
+  nn-baff1ede1f90.nnue and nn-b1a57edbea57.nnue
+  Official network archive: https://tests.stockfishchess.org/nns
+
+Written Notice
+--------------
+Per GPLv3, you may obtain, inspect, modify, and replace the bundled Stockfish
+executable and its source code under the terms of GNU GPLv3. The complete
+matching unmodified binary is sourced from the official Stockfish sf_16.1
+release above.
